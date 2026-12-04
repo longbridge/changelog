@@ -1,0 +1,69 @@
+---
+product: longbridge-ai
+version: 1.11.0
+tag: v1.11.0
+locale: en
+title: "Shared links show your language"
+summary: "Shared links show your language, and scheduled documents update the same one by default."
+highlights:
+  - "Shared links show your language"
+  - "Scheduled documents update the same one by default"
+releasedAt: 2026-12-04T00:00:00.000Z
+platforms: [Web, App]
+status: published
+source:
+  provider: manual
+  repo: releases/longbridge-ai/1.11.0.md
+  url: https://longbridge.com
+---
+
+Unless otherwise noted, the following updates apply to the LongbridgeAI web version and the App.
+
+## Highlights
+
+### Shared links show your language
+
+When you share a chat or a single answer on the web, people who open the link see it in the language you are using. Opening another region's shared link while signed in no longer signs you out.
+
+<Figure src="/assets/longbridge-ai/1.11.0/share-link-en.webp" alt="Share panel showing the link to a chat" caption="Shared links open in the language you are using" width={2400} height={1285} />
+
+### Scheduled documents update the same one by default
+
+Previously, a scheduled task created a new document on every run. Now the document gets a fixed title when you create the task, and each run updates that document. A new one is created only if it doesn't exist.
+
+<Figure src="/assets/longbridge-ai/1.11.0/scheduled-doc-en.webp" alt="A scheduled task whose description says each run updates the same-titled document, with the second run updating it" caption="The title is set when you create the task, and each run updates that document" width={2400} height={1285} />
+
+## LongbridgeAI
+
+**Improvements:**
+
+1. **No need to pick an angle for buy, sell or screening questions**: When you ask whether to buy or sell a stock, screen stocks by conditions, or ask how an event affects a company, the AI picks the most relevant angle and gives an objective analysis. You can also ask it to switch angles.
+
+2. **Complex questions gather data first**: For complex questions or ones that need calculation, the AI gathers the data it needs in one go before analyzing and calculating, instead of splitting the question into several subtasks. There are fewer long waits without visible progress and fewer calculation errors that need redoing.
+
+**Bug Fixes:**
+
+1. **Voice input tells you when it can't start**: If speech recognition can't start, the microphone button returns to its ready state and shows "Speech recognition failed". This applies to the web version.
+
+2. **Scheduled tasks complete without real-time quotes**: If you don't have real-time quotes, scheduled tasks complete as usual with delayed quotes and state in the conclusion when the data runs to, instead of showing "partially complete".
+
+## My Agents and Workflow Building
+
+**Bug Fixes:**
+
+1. **Agents only use tools your account can use**: Some Longbridge tools are only offered in certain regions. At run time, an agent only calls tools that the current account can use. The settings page still lists all tools.
+
+2. **Large workflows can run asynchronously**: Calling a workflow asynchronously is no longer limited by the size of the workflow itself. If the inputs exceed the limit, an error is returned right away.
+
+3. **Iteration and loop nodes report a wrong start point**: If an iteration or loop node's start point is set to the workflow's own start node, the run ends with an error instead of rerunning the whole workflow in every round.
+
+4. **Two knowledge base search fixes**: Knowledge bases using `text-embedding-3-large` return results after switching to full-text search. Manually added segments take effect right after being disabled or deleted.
+
+**Usage Changes:**
+
+1. **Tool nodes pause until the user authorizes**: When a user hasn't authorized a Longbridge tool, the workflow pauses at that tool node and shows an authorization card. Once the user authorizes, it continues from that node. Workflows no longer refuse the whole round at the start, so questions that don't need the tool are answered as usual. These cases still fail right away:
+   - Scheduled tasks, OpenAPI calls, A2A and CLI calls
+   - Single-step debugging, and nodes inside iterations and loops
+   - Guests and customer service visitors
+
+2. **Full-text knowledge bases no longer create vectors**: Knowledge bases using full-text search no longer create vectors and can't switch back to vector or hybrid search. When you create a knowledge base, only enabled embedding models are listed.
