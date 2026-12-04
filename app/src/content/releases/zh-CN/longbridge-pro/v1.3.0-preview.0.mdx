@@ -1,0 +1,40 @@
+---
+product: longbridge-pro
+version: 1.3.0-preview.0
+tag: v1.3.0-preview.0
+locale: zh-CN
+title: "全新图表引擎，期权支持日历价差"
+summary: "图表引擎全新升级，交易组件新增横版表格下单，期权链支持日历价差策略。"
+highlights: []
+topics:
+  - 图表
+  - 交易
+  - 期权
+  - 行情商城
+  - 股价提醒
+releasedAt: 2026-12-02T00:00:00.000Z
+platforms:
+  - macOS
+  - Windows
+  - Linux
+status: published
+source:
+  provider: release-notes-json
+  repo: assets.lbkrs.com/github/release/longbridge-desktop/preview/release-notes.json
+  url: https://assets.lbkrs.com/github/release/longbridge-desktop/preview/release-notes.json
+prerelease: true
+---
+
+## 新增
+
+- **图表**：全新图表引擎升级，性能更极致。
+- **交易**：交易组件新增横版表格下单，布局更紧凑；标准下单交互优化，调整下单字段顺序，并优化附加单和定时下单入口，更符合交易逻辑。
+- **期权**：期权链支持日历价差策略，可直接下单同行权价、不同到期日的组合。
+- **行情商城**：账户菜单新增「行情商城」入口，可直接购买行情；购买后行情等级即时生效，无需重新登录。
+- **股价提醒**：股价提醒全新改版，可在独立窗口中设置提醒、查看「我的提醒」；再次打开同一标的时，未保存的内容会自动保留。
+
+## 优化
+
+- 港股持续交易时段下竞价限价单 / 竞价市价单时，会提示转为增强限价单 / 市价单，避免订单延后至收盘竞价才提交。
+- 当日订单中的收盘市价单支持快捷修改数量。
+- 止盈止损默认触发价优化：基于持仓成本价并结合最新价推荐，不再一提交就立即触发；预估金额计入合约乘数；切换订单类型时保留已填的限价。
