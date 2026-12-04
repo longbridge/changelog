@@ -66,4 +66,4 @@ Previously, a scheduled task created a new document on every run. Now the docume
    - Single-step debugging, and nodes inside iterations and loops
    - Guests and customer service visitors
 
-2. **Full-text knowledge bases no longer create vectors**: Knowledge bases using full-text search no longer create vectors and can't switch back to vector or hybrid search. When you create a knowledge base, only enabled embedding models are listed.
+2. **Full-text knowledge bases no longer call embedding models**: When documents are added to a knowledge base that uses full-text search, only a full-text index is built. Vectors that full-text search never uses are no longer created, which saves those embedding calls and their cost. These knowledge bases can't be switched to vector or hybrid search later. When you create a knowledge base, the embedding model list only shows enabled models.
