@@ -1,0 +1,65 @@
+---
+product: longbridge-pro
+version: 1.3.0
+tag: v1.3.0
+locale: zh-HK
+title: "LongbridgeAI 畫線與佈局，支援通行密鑰登入"
+summary: "LongbridgeAI 可在圖表上自動畫線、一句話生成看盤佈局；支援用通行密鑰（Passkey）登入。"
+highlights: []
+topics:
+  - LongbridgeAI
+  - 圖表
+  - 自選股
+  - 自訂佈局
+  - 行情商城
+  - 股價提醒
+  - 交易
+  - 期權
+  - 通行密鑰
+releasedAt: 2026-12-07T00:00:00.000Z
+platforms:
+  - macOS
+  - Windows
+  - Linux
+status: published
+unlisted: true
+source:
+  provider: release-notes-json
+  repo: assets.lbkrs.com/github/release/longbridge-desktop/stable/release-notes.json
+  url: https://assets.lbkrs.com/github/release/longbridge-desktop/stable/release-notes.json
+---
+
+## 新增
+
+**LongbridgeAI 與圖表**
+
+- **LongbridgeAI 畫線**：可在圖表上自動畫線，一鍵標出關鍵支撐位、阻力位和趨勢線。
+<Video src="/assets/longbridge-pro/1.3.0/ai-drawing.mp4" width={1600} height={1000} label="讓 LongbridgeAI 在日 K 圖上標出支撐位和阻力位，再一鍵清除畫線" />
+- **LongbridgeAI 佈局**：說出你的看盤需求，即可自動生成專屬佈局，一句話搭好你的看盤頁面。
+<Video src="/assets/longbridge-pro/1.3.0/ai-layout.mp4" width={1600} height={1000} label="用一句話描述看盤需求，LongbridgeAI 生成雙圖表佈局" />
+- **LongbridgeAI 推薦問題**：推薦問題隨當前頁面和查看的標的變化，切換標的後即可看到相關問題；想同時問多個標的時，在輸入框輸入「@」即可快速選擇最近查看的標的。
+- **全新圖表引擎**：全新圖表引擎升級，效能更極致；原有的 NaviStream 自訂指標可在新圖表上繼續使用。
+
+**看盤與研究**
+
+- **自選股**：每個自選面板分別記住欄寬和欄位順序，可一鍵重設；設定中新增「股票圖示」開關，可隱藏自選、行情列表和選股結果中的股票圖示。
+- **自訂佈局**：組件庫新增相關產品、成分股、今日統計、資產總覽、盈虧總覽和盈虧排行，常看的數據可直接放進自己的頁面。
+- **行情商城**：帳戶選單新增「行情商城」入口，可直接購買行情；購買後行情等級即時生效，無需重新登入。
+- **股價提醒**：股價提醒全新改版，可在獨立視窗中設定提醒、查看「我的提醒」；視窗跟隨當前查看的標的，並記住大小和位置。
+
+**交易與帳戶**
+
+- **交易**：交易組件新增橫版表格下單，佈局更緊湊；標準下單互動優化，調整下單欄位順序，並優化附加單和定時下單入口，更符合交易邏輯。
+- **期權**：期權鏈支援日曆價差策略，可直接下單同行使價、不同到期日的組合；多腿下單支援鍵盤操作，退出多腿模式更方便。
+- **通行密鑰**：支援用通行密鑰（Passkey）登入，macOS 用觸控 ID、Windows 用 Windows Hello 驗證即可，無需輸入密碼或驗證碼；可在「設定 › 帳戶安全」中新增和管理。
+<Video src="/assets/longbridge-pro/1.3.0/passkey.mp4" width={1600} height={1000} label="在「設定 › 帳戶安全」中新增通行密鑰，再用通行密鑰登入" />
+
+## 優化
+
+- 圖表右鍵選單可「在新分頁開啟詳情」，點擊圖表上的復權標籤即可切換復權方式。
+- 港股持續交易時段下競價限價單 / 競價市價單時，會提示轉為增強限價單 / 市價單，避免訂單延後至收市競價才提交。
+- 當日訂單中的收市市價單支援快捷修改數量；快捷改單不再被行情推送覆蓋正在輸入的價格和數量。
+- 止盈止損預設觸發價優化：根據持倉成本價並結合最新價推薦，不再一提交就立即觸發；預估金額計入合約乘數；切換訂單類型時保留已填的限價。
+- 修復了交易憑證過期時，下單、改單第一次提交直接報錯的問題；現在會自動重新驗證並重試。
+- 修復了期權在美股盤前時段盤口停留在昨收、不更新的問題。
+- 降低應用程式在背景執行時的 CPU 和記憶體佔用：成交明細不再隨運行時間越積越多，背景分頁中的面板暫停輪詢，實測背景 CPU 佔用從約 10% 降到約 1.5%。
