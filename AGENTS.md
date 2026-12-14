@@ -18,7 +18,7 @@ app/                              All code; run commands here (cd app)
   config/products.config.ts       Single source of truth for product IDs
   CLAUDE.md                       Code conventions; read before changing anything in app/ other than content
 .claude/skills/                   Four skills with the detailed writing instructions
-.github/workflows/                check (PR checks), preview* (Cloudflare Pages preview per PR, forks included), deploy (main), sync (scheduled fetch that opens a PR)
+.github/workflows/                check (PR checks), preview* (Cloudflare Pages preview per PR, forks included), deploy (main), sync (scheduled fetch that opens a PR), release-sync (opens a release PR when a product ships a version)
 ```
 
 **md is input, mdx is output.** The md is the product manager's own words in one language; the mdx is your rewritten public copy in three locales, with components such as `<Video>` and `<Figure>`.
@@ -106,13 +106,21 @@ After the user confirms:
 Only when the user explicitly says "go live / ship to production":
 
 ```bash
-gh pr merge <number> --auto --merge --delete-branch
+gh pr merge <number> --auto --squash --delete-branch
 ```
 
 `main` requires one approving review from someone with write access, and the PR author can't approve their own PR. `--auto` merges the PR as soon as the approval arrives, and the `notify` workflow pings the approver on Slack. Tell the user it's waiting for an approval and give them the PR link. Never try to get around the review: no admin merge, no asking for the rule to be relaxed. A push after approval dismisses it, so avoid pushing once the user has said "go live".
 
 Merging deploys production automatically. If the `production` environment requires approval, tell the user to find the approver on the Actions page. Never bypass it.
 After the deploy finishes, give the production URL. The task is done.
+
+## Automated releases
+
+Some products publish their release notes themselves, in all three locales. For Longbridge Pro, the `release-sync` workflow runs when a version reaches everyone (and hourly as a fallback): it fetches the notes, generates the pages, has Claude write the title and summary from the notes, and opens a PR `feat(<product>): release notes for <version>`. When every new page is ready it sets the PR to auto-merge, so it goes live as soon as someone approves it; the `notify` workflow asks for the approval on Slack.
+
+The PR is left without auto-merge, with what needs doing in its description, for a preview version (its notes are cumulative), a missing locale, a new major version (its summary starts empty) or a title Claude didn't write. When the user asks you to finish such a PR, check out its branch, do what the description lists, push to the same branch, and follow the gates from step 4 as usual.
+
+A link-only page for a gray rollout is still done by hand (next section); the workflow only sees a version once it reaches everyone.
 
 ## Link-only releases (staged rollout)
 

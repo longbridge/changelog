@@ -70,6 +70,7 @@ Workflows live in `../.github/workflows/`:
 | `notify.yml` | PR set to auto-merge | Posts a Slack message asking the approver to approve, with the preview and PR links. Needs the `SLACK_WEBHOOK_URL` secret (optional `SLACK_APPROVER_ID` to @mention) |
 | `deploy.yml` | Push to `main` | Check → build → upload to OSS with `bun run deploy` |
 | `sync.yml` | Daily schedule, or manual | Fetch + transform; if anything changed, open (or update) a PR from the `sync/releases` branch. Never auto-merges |
+| `release-sync.yml` | `repository_dispatch` `release-published` from a product's publish workflow, hourly, or manual | Fetch + transform one product, have Claude write titles and summaries (`scripts/release-sync-title.ts`), then open a PR from `sync/<product>`. Sets auto-merge when `scripts/release-sync-report.ts` finds every new page ready. Needs `CI_GITHUB_APP_ID` / `CI_GITHUB_APP_PRIVATE_KEY` (App installed on the repo) and the `ANTHROPIC_API_KEY` secret; without the key the PR opens without auto-merge |
 
 ### Deployment targets
 
@@ -258,7 +259,7 @@ It covers **every changed version in the working tree**, including uncommitted a
 ```
 ../releases/<product>/   Source notes: handwritten and fetched
 ../assets/<product>/     Images and videos used in the pages
-../.github/workflows/    check / deploy / sync
+../.github/workflows/    check / preview / deploy / sync / release-sync
 ../.claude/skills/       web-release (entry), release-page-compose (composing), release-notes-mdx (public wording), release-notes-media (rich media)
 config/                  Product and site configuration; adding a product only touches this
 scripts/                 CLIs for fetch, transform, checks, preview and upload
