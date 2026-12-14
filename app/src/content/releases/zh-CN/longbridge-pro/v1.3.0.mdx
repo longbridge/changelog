@@ -1,0 +1,65 @@
+---
+product: longbridge-pro
+version: 1.3.0
+tag: v1.3.0
+locale: zh-CN
+title: "LongbridgeAI 画线与布局，支持通行密钥登录"
+summary: "LongbridgeAI 可在图表上自动画线、一句话生成看盘布局；支持用通行密钥（Passkey）登录。"
+highlights: []
+topics:
+  - LongbridgeAI
+  - 图表
+  - 自选股
+  - 自定义布局
+  - 行情商城
+  - 股价提醒
+  - 交易
+  - 期权
+  - 通行密钥
+releasedAt: 2026-12-07T00:00:00.000Z
+platforms:
+  - macOS
+  - Windows
+  - Linux
+status: published
+unlisted: true
+source:
+  provider: release-notes-json
+  repo: assets.lbkrs.com/github/release/longbridge-desktop/stable/release-notes.json
+  url: https://assets.lbkrs.com/github/release/longbridge-desktop/stable/release-notes.json
+---
+
+## 新增
+
+**LongbridgeAI 与图表**
+
+- **LongbridgeAI 画线**：可在图表上自动画线，一键标出关键支撑位、压力位和趋势线。
+<Video src="/assets/longbridge-pro/1.3.0/ai-drawing.mp4" width={1600} height={1000} label="让 LongbridgeAI 在日 K 图上标出支撑位和压力位，再一键清除画线" />
+- **LongbridgeAI 布局**：说出你的看盘需求，即可自动生成专属布局，一句话搭好你的看盘页面。
+<Video src="/assets/longbridge-pro/1.3.0/ai-layout.mp4" width={1600} height={1000} label="用一句话描述看盘需求，LongbridgeAI 生成双图表布局" />
+- **LongbridgeAI 推荐问题**：推荐问题随当前页面和查看的标的变化，切换标的后即可看到相关问题；想同时问多个标的时，在输入框输入「@」即可快速选择最近查看的标的。
+- **全新图表引擎**：全新图表引擎升级，性能更极致；原有的 NaviStream 自定义指标可在新图表上继续使用。
+
+**看盘与研究**
+
+- **自选股**：每个自选面板分别记住列宽和列顺序，可一键重置；设置中新增「股票图标」开关，可隐藏自选、行情列表和选股结果中的股票图标。
+- **自定义布局**：组件库新增相关产品、成分股、今日统计、资产总览、盈亏总览和盈亏排行，常看的数据可直接摆进自己的页面。
+- **行情商城**：账户菜单新增「行情商城」入口，可直接购买行情；购买后行情等级即时生效，无需重新登录。
+- **股价提醒**：股价提醒全新改版，可在独立窗口中设置提醒、查看「我的提醒」；窗口跟随当前查看的标的，并记住大小和位置。
+
+**交易与账户**
+
+- **交易**：交易组件新增横版表格下单，布局更紧凑；标准下单交互优化，调整下单字段顺序，并优化附加单和定时下单入口，更符合交易逻辑。
+- **期权**：期权链支持日历价差策略，可直接下单同行权价、不同到期日的组合；多腿下单支持键盘操作，退出多腿模式更方便。
+- **通行密钥**：支持用通行密钥（Passkey）登录，macOS 用触控 ID、Windows 用 Windows Hello 验证即可，无需输入密码或验证码；可在「设置 › 账户安全」中添加和管理。
+<Video src="/assets/longbridge-pro/1.3.0/passkey.mp4" width={1600} height={1000} label="在「设置 › 账户安全」中添加通行密钥，再用通行密钥登录" />
+
+## 优化
+
+- 图表右键菜单可「在新标签页打开详情」，点击图表上的复权标签即可切换复权方式。
+- 港股持续交易时段下竞价限价单 / 竞价市价单时，会提示转为增强限价单 / 市价单，避免订单延后至收盘竞价才提交。
+- 当日订单中的收盘市价单支持快捷修改数量；快捷改单不再被行情推送覆盖正在输入的价格和数量。
+- 止盈止损默认触发价优化：基于持仓成本价并结合最新价推荐，不再一提交就立即触发；预估金额计入合约乘数；切换订单类型时保留已填的限价。
+- 修复了交易凭证过期时，下单、改单第一次提交直接报错的问题；现在会自动重新认证并重试。
+- 修复了期权在美股盘前时段盘口停留在昨收、不更新的问题。
+- 降低应用在后台时的 CPU 和内存占用：成交明细不再随运行时间越积越多，后台标签页中的面板暂停轮询，实测后台 CPU 占用从约 10% 降到约 1.5%。
