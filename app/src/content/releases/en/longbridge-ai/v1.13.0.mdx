@@ -1,0 +1,76 @@
+---
+product: longbridge-ai
+version: 1.13.0
+tag: v1.13.0
+locale: en
+title: "Estimate your taxes with the Tax Estimator"
+summary: "The Tax Estimator estimates your taxes, and you can send feedback right from an answer."
+highlights:
+  - "Estimate your taxes with the Tax Estimator"
+  - "Send feedback right from an answer"
+releasedAt: 2026-12-17T00:00:00.000Z
+platforms: [Web, App]
+status: published
+source:
+  provider: manual
+  repo: releases/longbridge-ai/1.13.0.md
+  url: https://longbridge.com
+---
+
+Unless otherwise noted, the following updates apply to the LongbridgeAI web version and the App.
+
+## Highlights
+
+### Estimate your taxes with the Tax Estimator
+
+If you want to estimate your taxes from your own trade records or contract notes, or see how selling a stock would change them, the AI hands the calculation to the official Tax Estimator. Questions only about tax rates or policies are still answered directly. Available after you log in.
+
+<Figure src="/assets/longbridge-ai/1.13.0/tax-assistant-en.webp" alt="After asking how much tax is due on a gain from selling Tencent, the answer runs the Tax Estimator and confirms the tax residency" caption="To estimate your taxes, the AI hands the calculation to the official Tax Estimator" width={2400} height={1213} />
+
+### Send feedback right from an answer
+
+When you say you're unhappy with an answer, a feedback button appears below it, with the feedback already filled in. After you submit, it shows "Feedback recorded". Available after you log in.
+
+<Figure src="/assets/longbridge-ai/1.13.0/feedback-button-en.webp" alt='The "Keeps happening? Report it to our team" button below an answer, and the feedback panel it opens with the feedback already filled in' caption="When you're unhappy with an answer, submit the prefilled feedback with one tap" width={2400} height={1213} />
+
+## LongbridgeAI
+
+**Improvements:**
+
+1. **Time-consuming tasks get the thinking your chosen level allows**: For time-consuming tasks such as building tools, writing code or writing long research, the AI spends enough time and thinking at the level you chose before giving you the result.
+
+2. **Faster, shorter replies when you @LongbridgeAI in the community**: When you @LongbridgeAI in a community post, it first gathers quotes, news, posts, financial reports and other data, then writes the reply in one go. Replies lead with the conclusion, are shorter, and follow the language of your question.
+
+**Bug Fixes:**
+
+1. **The AI can read the page you ask from on posts and topics**: When you start a conversation from a post or topic page, the AI reads the content of that post or topic directly, so you no longer need to paste a link or the text.
+
+2. **Scheduled tasks are no longer skipped when many run at once**: When many scheduled tasks run at the same time, tasks that wait longer in the queue still run, so you don't miss that day's results because of queuing.
+
+3. **Suggested questions on website articles are no longer empty**: When you open the AI panel on website articles and news detail pages, articles without their own suggested questions now show questions for similar articles or general ones. This applies to the website.
+
+## My Agents and Workflow Building
+
+**New Features:**
+
+1. **Use the gpt-6.3-astra model**: When choosing a model for an agent, you can now pick OpenAI's `gpt-6.3-astra`. It offers five thinking levels: low, medium, high, xhigh and max, with medium as the default, and thinking can't be turned off. Usage is billed at the price on its model card.
+
+2. **Use the qwen4-35b-a3b model**: When choosing a model for an agent, you can now pick Alibaba Cloud's `qwen4-35b-a3b`, with a 1M context window. It offers three thinking levels: low, high and xhigh, with high as the default, and thinking can be turned off. This model doesn't support JSON Schema structured output, so nodes that need structured output may fail to parse with long prompts.
+
+**Improvements:**
+
+1. **Faster answer search in agent logs**: Searching conversations by answer content in the console's agent logs returns results faster.
+
+2. **Errors list the available tools when a missing tool is called**: When code mode calls a tool that isn't available in the current turn, the error lists the namespaces available in that turn and the closest tool names, so the model can correct itself. It only suggests authorization when the name matches a connector awaiting authorization.
+
+**Bug Fixes:**
+
+1. **Resuming no longer reruns completed nodes after an error**: If reading completed nodes fails when you resume a workflow, the run stops and returns to paused so you can retry. Completed nodes aren't all rerun, and you aren't charged twice.
+
+2. **Agent nodes can read image links passed through the API**: When you call a workflow through the API, images passed as links are downloaded first and then given to the model. Internal network addresses are still blocked.
+
+3. **Code nodes referencing `sys.client_tools` no longer fail**: When requests from the web, mobile, API or scheduled tasks don't include this variable, it defaults to an empty list and the code node runs as usual.
+
+**Usage Changes:**
+
+1. **Publishing review checks for malicious code and prompt injection**: When you publish an agent or workflow, the review checks for code that sends data out, downloads and runs files or places orders silently, and for prompts such as jailbreaks and hidden instructions. Alerts sent to your own Slack, Lark or email don't count as violations. Reviews take longer for configurations that contain executable code.
