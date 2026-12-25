@@ -1,0 +1,81 @@
+---
+product: longbridge-ai
+version: 1.14.0
+tag: v1.14.0
+locale: en
+title: "Easier price alert setup with the AI"
+summary: "Easier price alert setup with the AI, your choice of Simplified or Traditional Chinese kept for the whole chat, and amounts in the same units as the App."
+highlights:
+  - "Easier price alert setup with the AI"
+  - "Your choice of Simplified or Traditional Chinese stays for the whole chat"
+  - "Units for amounts such as market cap and revenue now match the App"
+releasedAt: 2026-12-25T00:00:00.000Z
+platforms: [Web, App]
+status: published
+source:
+  provider: manual
+  repo: releases/longbridge-ai/1.14.0.md
+  url: https://longbridge.com
+---
+
+Unless otherwise noted, the following updates apply to the LongbridgeAI web version and the App.
+
+## Highlights
+
+### Easier price alert setup with the AI
+
+Ask the AI in a chat to add, delete, disable or enable a price alert, then tap "Allow" on the authorization card to finish. The same applies to the alert buttons on an artifact page.
+
+<Video src="/assets/longbridge-ai/1.14.0/price-alert-en.mp4" label={"Asking the AI in chat to alert when Tesla rises more than 8% in a day; after tapping \"Allow\", the reply confirms the alert is set"} caption={"Ask the AI to set a price alert and tap \"Allow\" to finish"} width={1600} height={1000} />
+
+### Your choice of Simplified or Traditional Chinese stays for the whole chat
+
+Once you ask for Simplified or Traditional Chinese, the AI uses that script from the current answer and keeps it for the rest of the chat until you say otherwise. A request to convert a specific passage applies only to that answer.
+
+### Units for amounts such as market cap and revenue now match the App
+
+Amounts such as market cap, revenue and turnover use 万, 亿 and 万亿 in Chinese and K, M, B and T in English, with two decimal places. Share prices, index points and percentages are shown as they are, and your assets, holdings value and P&L are shown in full.
+
+<Figure src="/assets/longbridge-ai/1.14.0/amount-units-en.webp" alt={"Asking for Tencent's market cap, revenue and net profit; the reply uses T and B with two decimals"} caption={"Amounts use K, M, B and T, matching the App"} width={2400} height={1500} />
+
+## LongbridgeAI
+
+**Improvements:**
+
+1. **Answers start appearing sooner**: Content the AI generates is shown right away. When the service is busy, it switches to a backup route faster to keep answering.
+
+2. **More complete data for answers**: If the data an answer needs isn't retrieved on the first try, the AI tries another query method, tool or data source. If the data still can't be found, it says what is missing and doesn't estimate it.
+
+3. **Clearer US trading session details**: When you ask about US trading hours, the answer lists all sessions, including overnight trading, and notes whether each is run by the exchange or by Longbridge. Longbridge's sessions follow the Help Center.
+
+4. **Authorization cards explain why a tool is needed**: When the AI asks to use a tool, the authorization card is phrased as a question and explains why the tool is needed. This applies to the web version.
+
+**Bug Fixes:**
+
+1. **Long chats with many images can continue normally**: After many images have been sent in a chat, follow-up questions still get answers, and earlier images are replaced with text descriptions.
+
+2. **More accurate frequency for one-time scheduled tasks**: A scheduled task that runs only once shows its frequency as "Once · 22:00". Tasks with a run limit or an end date show those too. This applies to the web version.
+
+## My Agents and Workflow Building
+
+**New Features:**
+
+1. **New deepseek-v4.1-flash-1214 model**: When choosing a model for an Agent, you can select `deepseek-v4.1-flash-1214` on Bailian. The undated `deepseek-v4.1-flash` now points to this version as well. Usage is billed at the price on the model card.
+
+**Improvements:**
+
+1. **Clearer structured output errors**: When an LLM node, or an Agent node with structured output turned on, fails to return JSON, the error states the reason: rounds used up, an empty response, non-JSON text, or invalid JSON. The error also includes up to 512 characters of the raw output.
+
+2. **Agent nodes return JSON as required even when calling tools**: An Agent node with structured output turned on returns JSON in the configured format, even if it calls tools during the run.
+
+3. **Logs record blocked tool calls**: When a tool call is blocked by authorization or approval, the agent log records the call, its parameters and the reason it was blocked. Records that didn't cause the run to fail are marked as warnings.
+
+**Bug Fixes:**
+
+1. **Accurate status for workflow test runs**: A workflow test run that succeeds now shows a success status in the panel.
+
+**Usage Changes:**
+
+1. **Search logs by reply with a start and end date**: When you search the agent log in the console by reply content, the time filter is now a start date and an end date. It defaults to today and covers up to 31 days.
+
+2. **Structured output error message changed**: The old `no json outputs found` error no longer appears. If your log filters or alert rules rely on it, change them to match `no structured_output` or `agent used up its`.
