@@ -18,7 +18,7 @@ app/                              All code; run commands here (cd app)
   config/products.config.ts       Single source of truth for product IDs
   CLAUDE.md                       Code conventions; read before changing anything in app/ other than content
 .claude/skills/                   Four skills with the detailed writing instructions
-.github/workflows/                check (PR checks), preview* (Cloudflare Pages preview per PR, forks included), deploy (main), sync (scheduled fetch that opens a PR), release-sync (opens a release PR when a product ships a version)
+.github/workflows/                check (PR checks), preview* (Cloudflare Pages preview per PR, forks included), deploy (main), sync (scheduled fetch that opens a PR), release-sync (opens a release PR when a product starts or completes a rollout)
 ```
 
 **md is input, mdx is output.** The md is the product manager's own words in one language; the mdx is your rewritten public copy in three locales, with components such as `<Video>` and `<Figure>`.
@@ -116,13 +116,25 @@ After the deploy finishes, give the production URL. The task is done.
 
 ## Automated releases
 
-Some products publish their release notes themselves, in all three locales. For Longbridge Pro, the `release-sync` workflow runs when a version reaches everyone (and hourly as a fallback): it fetches the notes, generates the pages, has Claude write the title and summary from the notes, and opens a PR `feat(<product>): release notes for <version>`. When every new page is ready it sets the PR to auto-merge, so it goes live as soon as someone approves it; the `notify` workflow asks for the approval on Slack.
+Some products publish their release notes themselves, in all three locales. For Longbridge Pro, the `release-sync` workflow follows each version's rollout (it runs when the product publishes, and hourly as a fallback). Each version gets its own branch, `sync/<product>-<version>`:
 
-The PR is left without auto-merge, with what needs doing in its description, for a preview version (its notes are cumulative), a missing locale, a new major version (its summary starts empty) or a title Claude didn't write. When the user asks you to finish such a PR, check out its branch, do what the description lists, push to the same branch, and follow the gates from step 4 as usual.
+| Rollout | What the workflow does | PR title |
+| --- | --- | --- |
+| Starts: part of the users get the version | Opens a PR with link-only pages (`unlisted: true`) | `feat(<product>): release notes for <version>, link-only during the rollout` |
+| Completes, link-only pages are on `main` | Opens a PR that removes `unlisted` and adds the fetched sources. Title, summary, text and release date stay as they are | `feat(<product>): list <version> now that the rollout is complete` |
+| Completes, the link-only PR is still open | Updates that PR to list the version, on top of any edits made there | `feat(<product>): release notes for <version>` |
+| Completes, no pages yet | Opens a PR with listed pages | `feat(<product>): release notes for <version>` |
+| Stops before completing, the link-only PR is still open | Comments on the PR once and turns auto-merge off. Ask the user whether to close it | unchanged |
 
-A link-only page for a gray rollout is still done by hand (next section); the workflow only sees a version once it reaches everyone.
+Claude writes the title and summary from the notes, and the summary of a new major version. When everything is ready the workflow sets the PR to auto-merge, so it goes live as soon as someone approves it; the `notify` workflow asks for the approval on Slack.
+
+The PR is left without auto-merge, with what needs doing in its description, for a preview version (its notes are cumulative), a missing locale, or a title or major-version summary Claude didn't write. When the user asks you to finish such a PR, check out its branch, do what the description lists, push to the same branch, and follow the gates from step 4 as usual. The workflow never overwrites commits on the branch.
+
+If the notes changed between the link-only page and the full rollout, the PR description lists the differences; the page itself isn't changed. A PR closed without merging isn't opened again. An older version that is still `unlisted` is left alone: only the version everyone currently gets is listed.
 
 ## Link-only releases (staged rollout)
+
+For Longbridge Pro the workflow above does this by itself. By hand, for other products or when the user asks:
 
 When a version is still rolling out and the user wants a page they can share by link but that isn't shown on the site yet, add `unlisted: true` to the release frontmatter in all three locales (keep `status: published`). The page is then only reachable at `https://longbridge.com/<locale>/changelog/<product>/v<major>/<tag>`; lists, major pages, feeds and the sitemap leave it out. The desktop client's own release-notes link for that version also lands on it. This goes through the same gates and PR as any release.
 

@@ -118,6 +118,16 @@ export interface ReleaseNotesJsonSource extends SourceBase {
    * Entries are marked prerelease and shown with the "Preview" badge; no need to set includePrerelease as well
    */
   prerelease?: boolean
+  /**
+   * How to see a staged (gray) rollout, for products that ship to part of their users first. `url` above only
+   * gains a version once everyone gets it. Without this, the newest version in `url` counts as fully rolled out
+   */
+  rollout?: {
+    /** JSON whose `version` is the one everyone gets, plus `gray.version` while a rollout is in progress */
+    latest: string
+    /** One version's manifest, there during the rollout too: `published_at` and `release_notes`. `{version}` is replaced */
+    manifest: string
+  }
 }
 
 export type RepoSource =
@@ -232,6 +242,10 @@ export const products: ProductConfig[] = [
         tagPattern: '^v(?<version>\\d+\\.\\d+\\.\\d+)$',
         since: '2026-11-11',
         platforms: ['macOS', 'Windows', 'Linux'],
+        rollout: {
+          latest: 'https://assets.lbkrs.com/github/release/longbridge-desktop/stable/latest.json',
+          manifest: 'https://assets.lbkrs.com/github/release/longbridge-desktop/stable/v{version}.json',
+        },
       },
       {
         // The preview channel: versions made public before the stable release.
