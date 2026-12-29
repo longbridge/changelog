@@ -1,5 +1,5 @@
 # Follows a product's rollouts: a version goes out to part of the users → a PR with link-only pages; it reaches
-# everyone → a PR that lists it on the site. PRs auto-merge once someone approves them.
+# everyone → a PR that lists it on the site. A person always merges or approves the PR.
 #
 # Longbridge Pro publishes where a rollout stands (`rollout` in config/products.config.ts). `plan` compares that with
 # the pages on main and the sync PRs that exist, and `sync` runs once per version that needs something:
@@ -18,25 +18,25 @@
 #
 # The notes are curated and trilingual, so the pages need no rewriting. Titles, summaries and a new major version's
 # summary are written by Claude from the notes when the secret ANTHROPIC_API_KEY is set. A PR is set to auto-merge
-# only when everything is ready; otherwise it says what needs doing. Merging always needs the required check and one
-# approval, which the notify workflow asks for on Slack whenever auto-merge is turned on. Pushing to a PR dismisses its
-# approval, so auto-merge is then turned off and on again.
+# only when everything is ready; otherwise it says what needs doing. Turning auto-merge on makes the notify workflow
+# post the PR on Slack. It then goes live when somebody other than the PR's author approves it, or when the author,
+# who can't approve their own PR, merges it as an admin. Pushing to a PR dismisses its approval, so auto-merge is then
+# turned off and on again.
 #
 # Triggers:
 #   - repository_dispatch `release-published` with client_payload.product, sent by the product's publish workflow
-#   - hourly schedule as a fallback, so a missed dispatch costs at most an hour
-#   - manual run
+#   - manual run, also to catch up after a missed dispatch or a failed run: it reads where the rollout stands now
+# There is no schedule. A failed run is reported on Slack (`alert`).
 #
-# The PR is opened with a GitHub App token: PRs opened with GITHUB_TOKEN don't trigger other workflows, so the
-# required check and the preview would never run. Needs the organization secrets CI_GITHUB_APP_ID and
-# CI_GITHUB_APP_PRIVATE_KEY, with the App installed on this repository (contents and pull requests: write).
+# The PR is opened with a personal access token: PRs opened with GITHUB_TOKEN don't trigger other workflows, so the
+# required check and the preview would never run. Needs the repository secret CHANGELOG_BOT_TOKEN, a fine-grained
+# token for this repository only (contents and pull requests: write). Its owner is the author of the PRs. The product's
+# publish workflow sends the dispatch with the same token, so renew it in both places before it expires.
 name: release-sync
 
 on:
   repository_dispatch:
     types: [release-published]
-  schedule:
-    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       product:
@@ -121,7 +121,7 @@ jobs:
         with:
           # All branches: the version's branch is continued when it exists
           fetch-depth: 0
-          # The publish step pushes with the App token instead
+          # The publish step pushes with CHANGELOG_BOT_TOKEN instead
           persist-credentials: false
       # The bun cache is shared across runners, and on the public runners a restored cache leaves no bun
       # at ~/.bun/bin. Downloading bun takes a few seconds, so skip the cache
@@ -150,18 +150,42 @@ jobs:
         id: report
         run: bun run scripts/release-sync-report.ts
 
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app-token
-        with:
-          app-id: ${{ secrets.CI_GITHUB_APP_ID }}
-          private-key: ${{ secrets.CI_GITHUB_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
+      - name: Check the token
+        env:
+          GH_TOKEN: ${{ secrets.CHANGELOG_BOT_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The repository secret CHANGELOG_BOT_TOKEN is not set, so no PR can be opened"
+            exit 1
+          fi
 
       - name: Publish
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ secrets.CHANGELOG_BOT_TOKEN }}
           READY: ${{ steps.report.outputs.ready }}
           TITLE: ${{ steps.report.outputs.title }}
           BODY: ${{ steps.report.outputs.body }}
         run: bun run scripts/release-sync-publish.ts
+
+  # Nothing runs again by itself, so a failure must not go unnoticed
+  alert:
+    needs: [plan, sync]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '["public","Linux","X64"]') }}
+    timeout-minutes: 5
+    steps:
+      - name: Post to Slack
+        working-directory: .
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_APPROVER_ID: ${{ secrets.SLACK_APPROVER_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$SLACK_WEBHOOK_URL" ] && exit 0
+          mention=""
+          [ -n "$SLACK_APPROVER_ID" ] && mention="<@$SLACK_APPROVER_ID> "
+          text="${mention}更新日志自动流程失败：*${PRODUCT}*
+          日志：${RUN_URL}
+          不会自动重试。处理后请在 Actions 里手动运行一次 release-sync。令牌 CHANGELOG_BOT_TOKEN 过期也会导致失败。"
+          jq -n --arg text "$text" '{text: $text}' |
+            curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"

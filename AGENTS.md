@@ -116,7 +116,7 @@ After the deploy finishes, give the production URL. The task is done.
 
 ## Automated releases
 
-Some products publish their release notes themselves, in all three locales. For Longbridge Pro, the `release-sync` workflow follows each version's rollout (it runs when the product publishes, and hourly as a fallback). Each version gets its own branch, `sync/<product>-<version>`:
+Some products publish their release notes themselves, in all three locales. For Longbridge Pro, the `release-sync` workflow follows each version's rollout (it runs when the product publishes; there is no schedule, so after a missed or failed run start it by hand: `gh workflow run release-sync.yml -f product=<product>`). Each version gets its own branch, `sync/<product>-<version>`:
 
 | Rollout | What the workflow does | PR title |
 | --- | --- | --- |
@@ -126,7 +126,7 @@ Some products publish their release notes themselves, in all three locales. For 
 | Completes, no pages yet | Opens a PR with listed pages | `feat(<product>): release notes for <version>` |
 | Stops, or is rolled back after completing, and the PR is still open | Comments on the PR once and turns auto-merge off. Ask the user whether to close it. If the version is rolled out again, the workflow updates the PR and turns auto-merge back on | unchanged |
 
-Claude writes the title and summary from the notes, and the summary of a new major version. When everything is ready the workflow sets the PR to auto-merge, so it goes live as soon as someone approves it; the `notify` workflow asks for the approval on Slack.
+Claude writes the title and summary from the notes, and the summary of a new major version. When everything is ready the workflow sets the PR to auto-merge, and the `notify` workflow posts it on Slack. It goes live when someone other than the PR author approves it, or when the author merges it themselves. The author is the owner of the `CHANGELOG_BOT_TOKEN` secret. Merging is their decision to make on GitHub; never do it for them.
 
 The PR is left without auto-merge, with what needs doing in its description, for a preview version (its notes are cumulative), a missing locale, or a title or major-version summary Claude didn't write. When the user asks you to finish such a PR, check out its branch, do what the description lists, push to the same branch, and follow the gates from step 4 as usual. The workflow never overwrites commits on the branch.
 

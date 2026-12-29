@@ -130,7 +130,7 @@ const body = [
   ...intro,
   '',
   ready
-    ? '**Ready to publish.** Auto-merge is on: approving this PR merges it and deploys production. Review the Cloudflare Pages preview first. To change the wording, push to this branch before approving.'
+    ? '**Ready to publish.** Review the Cloudflare Pages preview, then merge this PR, or approve it if you are not its author: auto-merge is on. Merging deploys production. To change the wording, push to this branch first.'
     : '**Needs work before publishing.** Auto-merge is off:',
   ...(ready ? [] : ['', ...bullets(problems)]),
   ...section('Text that differs from the source', differences.length ? ['The pages were not changed. Check whether they need the same edit.', '', ...differences] : []),
@@ -138,7 +138,7 @@ const body = [
   ...section('New major-version summaries', bullets(majors)),
   ...section('Fetched sources', bullets(sources)),
   '',
-  'New titles and summaries are written by Claude from the notes alone; check them against the notes before approving. Screenshots and videos are not included; add them in this PR or a later one.',
+  'New titles and summaries are written by Claude from the notes alone; check them against the notes before merging. Screenshots and videos are not included; add them in this PR or a later one.',
   '',
   'Text outside this section is kept when the workflow updates the description.',
 ].join('\n')
