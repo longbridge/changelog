@@ -112,6 +112,8 @@ test('a version with a hand-made PR is left alone, others are not', () => {
   expect(planSync(state({ ...full, manual }))).toEqual([])
   expect(planSync(state({ ...full, manual, pages: withPage('1.4.2', 'unlisted') }))).toEqual([])
   expect(planSync(state({ gray: '1.4.3', manual }))).toEqual([fresh('gray', '1.4.3') as never])
+  // Its sync PR still loses auto-merge when the rollout stops
+  expect(planSync(state({ manual, branches: branch(), prs: [pr()] })).map((action) => action.kind)).toEqual(['ended'])
 })
 
 test('branch names', () => {

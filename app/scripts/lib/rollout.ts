@@ -174,7 +174,8 @@ export function planSync(state: SyncState): SyncAction[] {
     }
   }
 
-  return actions.filter((action) => !state.manual.has(action.version))
+  // Turning auto-merge off is always safe, so a hand-made PR doesn't hold that back
+  return actions.filter((action) => action.kind === 'ended' || !state.manual.has(action.version))
 }
 
 // ---------- The part of a PR description the workflow owns ----------
