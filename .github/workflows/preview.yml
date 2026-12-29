@@ -31,7 +31,8 @@ on:
       state:
         description: Post the PR on Slack when the preview is done, as ready to merge or as needing work
         type: choice
-        options: ['', ready, needs-work]
+        default: none
+        options: [none, ready, needs-work]
 
 permissions:
   contents: read
@@ -115,7 +116,7 @@ jobs:
             Drafts are included. This link always shows the latest commit of this PR and stops working when the PR is closed.
             This commit only: ${{ steps.deploy.outputs.deployment-url }} (built from ${{ github.event.pull_request.head.sha || github.sha }})
       - name: Post to Slack
-        if: ${{ !cancelled() && inputs.state != '' }}
+        if: ${{ !cancelled() && inputs.state && inputs.state != 'none' }}
         working-directory: .
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
