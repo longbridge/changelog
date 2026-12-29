@@ -70,6 +70,7 @@ Workflows live in `../.github/workflows/`:
 | `notify.yml` | PR set to auto-merge | Posts a Slack message asking the approver to approve, with the preview and PR links. Needs the `SLACK_WEBHOOK_URL` secret (optional `SLACK_APPROVER_ID` to @mention) |
 | `deploy.yml` | Push to `main` | Check → build → upload to OSS with `bun run deploy` |
 | `sync.yml` | Daily schedule, or manual | Fetch + transform; if anything changed, open (or update) a PR from the `sync/releases` branch. Never auto-merges |
+| `release-sync.yml` | `repository_dispatch` `release-published` from a product's publish workflow, hourly, or manual | Follow one product's rollouts: link-only pages when a version starts rolling out, listed once everyone has it. `scripts/release-sync-plan.ts` decides what to do (logic and tests in `scripts/lib/rollout.ts`); then, per version, `-generate` writes the pages, `-title` has Claude write titles and summaries, `-report` writes the PR description and `-publish` pushes to `sync/<product>-<version>` and opens or updates the PR, with auto-merge when everything is ready. Needs `CI_GITHUB_APP_ID` / `CI_GITHUB_APP_PRIVATE_KEY` (App installed on the repo) and the `ANTHROPIC_API_KEY` secret; without the key the PR opens without auto-merge |
 
 ### Deployment targets
 
@@ -258,7 +259,7 @@ It covers **every changed version in the working tree**, including uncommitted a
 ```
 ../releases/<product>/   Source notes: handwritten and fetched
 ../assets/<product>/     Images and videos used in the pages
-../.github/workflows/    check / deploy / sync
+../.github/workflows/    check / preview / deploy / sync / release-sync
 ../.claude/skills/       web-release (entry), release-page-compose (composing), release-notes-mdx (public wording), release-notes-media (rich media)
 config/                  Product and site configuration; adding a product only touches this
 scripts/                 CLIs for fetch, transform, checks, preview and upload

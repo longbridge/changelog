@@ -380,7 +380,7 @@ async function fetchReleaseApi(source: ReleaseApiSource): Promise<RawRelease[]> 
 
 // ---------- Release notes file published next to a product's installers ----------
 
-interface ReleaseNotesJsonEntry {
+export interface ReleaseNotesJsonEntry {
   version?: unknown
   published_at?: unknown
   release_notes?: Record<string, unknown>
@@ -396,36 +396,43 @@ async function fetchReleaseNotesJson(source: ReleaseNotesJsonSource): Promise<Ra
     throw new ProviderError(`${source.url} 的内容不是版本数组，文件格式可能变了`)
   }
 
+  return (payload as ReleaseNotesJsonEntry[])
+    .slice(0, source.limit ?? 50)
+    .flatMap((entry) => fromReleaseNotesEntry(entry, source))
+}
+
+/** One version of a release notes file (or its own manifest, which has the same fields) → one release per locale */
+export function fromReleaseNotesEntry(
+  entry: ReleaseNotesJsonEntry,
+  source: ReleaseNotesJsonSource,
+): RawRelease[] {
+  if (typeof entry?.version !== 'string' || typeof entry.published_at !== 'string') return []
+  const publishedTime = new Date(entry.published_at).getTime()
+  if (Number.isNaN(publishedTime)) return []
+  // The site works with release days (midnight UTC), like every other source: a time of day would
+  // break the "preview after stable on the same day" order. The day is taken in UTC+8, where the
+  // releases are made, so an evening release doesn't land on the previous day.
+  const day = new Date(publishedTime + 8 * 3600 * 1000).toISOString().slice(0, 10)
+  const tag = `v${entry.version.replace(/^v/i, '').trim()}`
+
   const releases: RawRelease[] = []
-  for (const entry of (payload as ReleaseNotesJsonEntry[]).slice(0, source.limit ?? 50)) {
-    if (typeof entry?.version !== 'string' || typeof entry.published_at !== 'string') continue
-    const publishedTime = new Date(entry.published_at).getTime()
-    if (Number.isNaN(publishedTime)) continue
-    // The site works with release days (midnight UTC), like every other source: a time of day would
-    // break the "preview after stable on the same day" order. The day is taken in UTC+8, where the
-    // releases are made, so an evening release doesn't land on the previous day.
-    const day = new Date(publishedTime + 8 * 3600 * 1000).toISOString().slice(0, 10)
-    const tag = `v${entry.version.replace(/^v/i, '').trim()}`
-
-    for (const locale of source.locales) {
-      const body = entry.release_notes?.[locale]
-      // A locale without text is left out; transform then fills a placeholder marked for translation
-      if (typeof body !== 'string' || !body.trim()) continue
-      releases.push({
-        tag,
-        title: tag.slice(1),
-        body,
-        publishedAt: `${day}T00:00:00.000Z`,
-        // The file has no page per version; record the file itself so the source can be checked
-        url: source.url,
-        prerelease: source.prerelease ?? false,
-        draft: false,
-        locale,
-        curated: true,
-      })
-    }
+  for (const locale of source.locales) {
+    const body = entry.release_notes?.[locale]
+    // A locale without text is left out; transform then fills a placeholder marked for translation
+    if (typeof body !== 'string' || !body.trim()) continue
+    releases.push({
+      tag,
+      title: tag.slice(1),
+      body,
+      publishedAt: `${day}T00:00:00.000Z`,
+      // The file has no page per version; record the file itself so the source can be checked
+      url: source.url,
+      prerelease: source.prerelease ?? false,
+      draft: false,
+      locale,
+      curated: true,
+    })
   }
-
   return releases
 }
 
