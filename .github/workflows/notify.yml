@@ -1,5 +1,5 @@
-# When a PR is set to auto-merge (the agent does this when the product manager says "go live"),
-# post a Slack message asking the approver to approve it.
+# When a PR is set to auto-merge (the agent does this when the product manager says "go live", release-sync when a
+# page is ready), post a Slack message asking to review the preview and then approve or merge the PR.
 #
 # One-time setup in Settings → Secrets and variables → Actions:
 #   Secret  SLACK_WEBHOOK_URL   Slack Incoming Webhook for the channel or DM to notify
@@ -32,9 +32,9 @@ jobs:
         run: |
           mention=""
           [ -n "$SLACK_APPROVER_ID" ] && mention="<@$SLACK_APPROVER_ID> "
-          text="${mention}待批准上线：*${TITLE}*（${AUTHOR}）
+          text="${mention}待确认上线：*${TITLE}*（${AUTHOR}）
           预览：${PREVIEW_URL}
-          批准：${PR_URL}/files
-          批准后自动合并并部署到生产。"
+          PR：${PR_URL}
+          看过预览没问题就合并；别人开的 PR 批准后会自动合并。合并后部署到生产。"
           jq -n --arg text "$text" '{text: $text}' |
             curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"
