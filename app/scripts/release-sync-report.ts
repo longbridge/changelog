@@ -24,6 +24,7 @@ interface PageFrontmatter {
   status: string
   releasedAt?: string | Date
   prerelease?: boolean
+  unlisted?: boolean
   translation?: { from: string }
 }
 
@@ -53,6 +54,8 @@ for (const locale of LOCALES) {
     pages.push(name(file))
     const { data } = page
     if (data.releasedAt) releasedAt = new Date(data.releasedAt).toISOString().slice(0, 10)
+    if ((kind === 'list' || kind === 'publish') && data.unlisted)
+      problems.push(`${name(file)}: still has \`unlisted: true\`, remove it so that the site lists the page`)
     if (data.prerelease) problems.push(`${name(file)}: preview version. Its notes are cumulative; cut them down to what changed since the previous preview`)
     else if (data.translation) problems.push(`${name(file)}: no ${locale} source, the text is ${data.translation.from} and needs translating`)
     else if (data.status !== 'published') problems.push(`${name(file)}: still a draft, needs rewriting into public wording`)

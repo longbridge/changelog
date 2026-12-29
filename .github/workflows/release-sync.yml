@@ -3,20 +3,24 @@
 #
 # Longbridge Pro publishes where a rollout stands (`rollout` in config/products.config.ts). `plan` compares that with
 # the pages on main and the sync PRs that exist, and `sync` runs once per version that needs something:
-#   gray     the version is being rolled out and has no page: link-only pages (`unlisted: true`)
+#   gray     the version is being rolled out and has no page: link-only pages (`unlisted: true`). Runs again for the
+#            open PR when a rollout that had stopped resumes
 #   publish  everyone has it and main has no page: listed pages. Updates the gray PR when that is still open
 #   list     everyone has it and its page on main is link-only: removes `unlisted`, adds the fetched sources
 #   preview  a new preview-channel version. Never auto-merges: its notes are cumulative and need cutting down
-#   ended    the rollout behind an open gray PR stopped: comments once and turns auto-merge off
+#   ended    the rollout behind an open PR stopped, or was rolled back after everyone had it: comments once and
+#            turns auto-merge off. When the version is rolled out again, the PR is updated and auto-merge comes back
 # With nothing to do, `sync` doesn't run. The decisions are in app/scripts/lib/rollout.ts, with tests next to it.
 #
 # Every version has its own branch, `sync/<product>-<version>`. The workflow only adds commits on top of it and gives
 # up when someone pushed in the meantime, so edits made on a PR are kept. A PR closed without merging stays closed.
+# A version somebody has an open `release/<product>-<version>` PR for is left to them.
 #
 # The notes are curated and trilingual, so the pages need no rewriting. Titles, summaries and a new major version's
 # summary are written by Claude from the notes when the secret ANTHROPIC_API_KEY is set. A PR is set to auto-merge
 # only when everything is ready; otherwise it says what needs doing. Merging always needs the required check and one
-# approval, which the notify workflow asks for on Slack.
+# approval, which the notify workflow asks for on Slack whenever auto-merge is turned on. Pushing to a PR dismisses its
+# approval, so auto-merge is then turned off and on again.
 #
 # Triggers:
 #   - repository_dispatch `release-published` with client_payload.product, sent by the product's publish workflow

@@ -161,6 +161,13 @@ export async function writeMajorShells(productId: string, version: string): Prom
   return created
 }
 
+/** Removes `unlisted: true` from a page's frontmatter; the rest of the file stays byte for byte */
+export function removeUnlisted(page: string): string {
+  const frontmatter = /^---\r?\n[\s\S]*?\r?\n(?=---(?:\r?\n|$))/.exec(page)?.[0]
+  if (!frontmatter) return page
+  return frontmatter.replace(/^unlisted:[ \t]*true[ \t]*(?:#.*)?\r?\n/m, '') + page.slice(frontmatter.length)
+}
+
 export async function exists(file: string) {
   return fs
     .access(file)

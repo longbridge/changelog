@@ -4,26 +4,30 @@
  *
  *   PRODUCT=longbridge-pro bun run scripts/release-sync-plan.ts
  *
- * Writes `actions` (a JSON array, see lib/rollout.ts) to $GITHUB_OUTPUT. Needs `gh` with read access.
+ * Writes `actions` (a JSON array, see lib/rollout.ts) to $GITHUB_OUTPUT. Reads GitHub with GH_TOKEN; without it the
+ * API allows only a few requests an hour.
  */
 import type { RepoSource } from '../config/products.config'
+import { GitHub } from './lib/github'
 import { fetchReleases } from './lib/provider'
 import { normalize } from './lib/release'
 import { git, requireProduct, run, setOutput, stableSource } from './lib/sync-env'
+import { isEndedNote, listComments } from './lib/sync-pr'
 import {
-  ENDED_MARKER,
   parseLatest,
   planSync,
   stageOf,
   STABLE_VERSION,
   versionOfBranch,
+  versionOfManualBranch,
   type PageState,
   type SyncBranch,
   type SyncPr,
 } from './lib/rollout'
 
 const product = requireProduct()
-const repo = process.env.GITHUB_REPOSITORY ?? 'longbridge/changelog'
+const github = GitHub.fromEnv()
+const { repo } = github
 
 /** Versions a source has, newest first, after the filters in the product's config */
 const versionsIn = async (source: RepoSource) => [
@@ -60,7 +64,7 @@ function pagesAt(ref: string): Map<string, PageState> {
   const files = git('ls-tree', '-r', '--name-only', ref, ...paths).split('\n')
   const unlisted = new Set(
     // Exit code 1 means no match
-    run(['git', 'grep', '-l', '-E', '^unlisted: *true *$', ref, ...paths], { allow: [1] })
+    run(['git', 'grep', '-l', '-E', '^unlisted:[[:space:]]*true[[:space:]]*(#.*)?$', ref, ...paths], { allow: [1] })
       .split('\n')
       .map((line) => line.slice(ref.length + 1)),
   )
@@ -97,29 +101,33 @@ interface ApiPull {
   body: string | null
   head: { ref: string; repo: { full_name: string } | null }
 }
-const api = <T>(path: string): T[] =>
-  (JSON.parse(run(['gh', 'api', '--paginate', '--slurp', path])) as T[][]).flat()
 
 // Open PRs, plus every past PR of the versions that could get a new one
 const owner = repo.split('/')[0]
 const candidates = [gray, latest, ...previews].filter((v): v is string => v !== null && pages.get(v) !== 'listed')
 const pulls = new Map<number, ApiPull>()
 for (const path of [
-  `repos/${repo}/pulls?state=open&per_page=100`,
+  'pulls?state=open&per_page=100',
   ...candidates.flatMap((version) =>
     ['', '-listed'].map((suffix) => {
       const head = encodeURIComponent(`${owner}:sync/${product.id}-${version}${suffix}`)
-      return `repos/${repo}/pulls?state=all&head=${head}&per_page=100`
+      return `pulls?state=all&head=${head}&per_page=100`
     }),
   ),
 ]) {
-  for (const pull of api<ApiPull>(path)) pulls.set(pull.number, pull)
+  for (const pull of await github.list<ApiPull>(path)) pulls.set(pull.number, pull)
 }
 
 const prs: SyncPr[] = []
+const manual = new Set<string>()
 for (const pull of pulls.values()) {
   // A fork can use the same branch name; only branches of this repository count
   if (pull.head.repo?.full_name !== repo) continue
+  const manualVersion = versionOfManualBranch(product.id, pull.head.ref)
+  if (manualVersion && pull.state === 'open') {
+    manual.add(manualVersion)
+    console.log(`#${pull.number} (${pull.head.ref}) was made by hand: ${manualVersion} is left to it`)
+  }
   const version = versionOfBranch(product.id, pull.head.ref)
   if (!version) continue
   const pr: SyncPr = {
@@ -128,15 +136,12 @@ for (const pull of pulls.values()) {
     state: pull.merged_at ? 'merged' : pull.state,
     stage: stageOf(pull.body),
   }
-  if (pr.state === 'open' && STABLE_VERSION.test(version) && version !== gray && version !== latest) {
-    const comments = api<{ body: string; user: { type: string } | null }>(
-      `repos/${repo}/issues/${pull.number}/comments?per_page=100`,
-    )
-    pr.endedNoted = comments.some((c) => c.user?.type === 'Bot' && c.body.includes(ENDED_MARKER))
+  if (pr.state === 'open' && STABLE_VERSION.test(version)) {
+    pr.endedNoted = (await listComments(github, pull.number)).some(isEndedNote)
   }
   prs.push(pr)
 }
 
-const actions = planSync({ product: product.id, latest, gray, stable, previews, pages, branches, prs })
+const actions = planSync({ product: product.id, latest, gray, stable, previews, pages, branches, prs, manual })
 console.log(`latest ${latest ?? '-'}, rolling out ${gray ?? '-'}, ${prs.length} sync PRs`)
 await setOutput({ actions: JSON.stringify(actions) })

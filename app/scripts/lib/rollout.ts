@@ -13,11 +13,12 @@ export const PREVIEW_VERSION = /^\d+\.\d+\.\d+-preview\.\d+$/
 export type PageState = 'listed' | 'unlisted'
 
 /**
- * gray     new link-only pages
+ * gray     link-only pages
  * publish  listed pages; also turns a gray PR that is still open into this
  * list     remove `unlisted` from pages that are on main
  * preview  pages for a preview-channel version, never merged automatically
- * ended    the rollout of an open gray PR stopped: comment and turn auto-merge off
+ * ended    the rollout behind an open PR stopped, or was rolled back after it completed: comment and turn
+ *          auto-merge off. When it resumes, gray, publish or list runs again for that PR
  */
 export const ACTION_KINDS = ['gray', 'publish', 'list', 'preview', 'ended'] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
@@ -38,7 +39,7 @@ export interface SyncPr {
   state: 'open' | 'closed' | 'merged'
   /** What the PR was last generated for, from the marker in its description; null when the marker is gone */
   stage: 'gray' | 'full' | null
-  /** The "rollout ended" comment is already there */
+  /** The "rollout ended" comment is there, and the PR hasn't been updated since */
   endedNoted?: boolean
 }
 
@@ -65,6 +66,8 @@ export interface SyncState {
   /** Existing sync branches, by name */
   branches: Map<string, SyncBranch>
   prs: SyncPr[]
+  /** Versions somebody has an open PR of their own for (see versionOfManualBranch): left to them */
+  manual: Set<string>
 }
 
 export interface Rollout {
@@ -91,8 +94,13 @@ const branchName = (product: string, version: string) => `sync/${product}-${vers
 const secondBranchName = (product: string, version: string) => `${branchName(product, version)}-listed`
 
 /** The version a sync branch is for; null for any other branch */
-export function versionOfBranch(product: string, branch: string): string | null {
-  const prefix = `sync/${product}-`
+export const versionOfBranch = (product: string, branch: string) => versionAfter(`sync/${product}-`, branch)
+
+/** The version a hand-made release branch is for: `release/<product>-<version>`, or with `-listed` after it */
+export const versionOfManualBranch = (product: string, branch: string) =>
+  versionAfter(`release/${product}-`, branch)
+
+function versionAfter(prefix: string, branch: string): string | null {
   if (!branch.startsWith(prefix)) return null
   const version = branch.slice(prefix.length).replace(/-listed$/, '')
   return STABLE_VERSION.test(version) || PREVIEW_VERSION.test(version) ? version : null
@@ -118,7 +126,17 @@ export function planSync(state: SyncState): SyncAction[] {
     if (!pages.has(version) && prsOf(version).length === 0) add(kind, version)
   }
 
-  if (gray && STABLE_VERSION.test(gray)) addNew('gray', gray)
+  /** Continues on the branch of an open PR */
+  const update = (kind: ActionKind, version: string, pr: SyncPr, branch: SyncBranch) =>
+    actions.push({ kind, version, branch: pr.branch, sha: branch.sha, pr: String(pr.number) })
+
+  if (gray && STABLE_VERSION.test(gray)) {
+    addNew('gray', gray)
+    // The rollout had stopped and is on again
+    const stopped = prsOf(gray).find((pr) => pr.state === 'open' && pr.endedNoted)
+    const branch = stopped && branches.get(stopped.branch)
+    if (stopped && branch?.page === 'unlisted' && gray !== latest) update('gray', gray, stopped, branch)
+  }
 
   // Only the current version: an older unlisted page is unlisted on purpose
   if (latest && STABLE_VERSION.test(latest) && latest !== gray && state.stable.includes(latest)) {
@@ -129,15 +147,10 @@ export function planSync(state: SyncState): SyncAction[] {
       // Done
     } else if (open) {
       const branch = branches.get(open.branch)
-      // The last part is for a run that updated the branch and then failed before it updated the description
-      if (branch && (!branch.hasSources || open.stage === 'gray')) {
-        actions.push({
-          kind: page ? 'list' : 'publish',
-          version: latest,
-          branch: open.branch,
-          sha: branch.sha,
-          pr: String(open.number),
-        })
+      // The stage is for a run that updated the branch and then failed before it updated the description,
+      // the note for a version that was rolled back and is out again
+      if (branch && (!branch.hasSources || open.stage === 'gray' || open.endedNoted)) {
+        update(page ? 'list' : 'publish', latest, open, branch)
       }
     } else {
       // Turning down the link-only page says nothing about the full release, so that still gets its PR
@@ -153,12 +166,15 @@ export function planSync(state: SyncState): SyncAction[] {
       const version = versionOfBranch(product, pr.branch)
       if (pr.state !== 'open' || pr.endedNoted || !version || !STABLE_VERSION.test(version)) continue
       const branch = branches.get(pr.branch)
-      if (version === gray || version === latest || branch?.page !== 'unlisted') continue
-      actions.push({ kind: 'ended', version, branch: pr.branch, sha: branch.sha, pr: String(pr.number) })
+      if (!branch || version === latest) continue
+      // Listed pages are for a version everyone has. Newer than that means it was rolled back, even if it is being
+      // rolled out again; older means it was superseded, and its page can still go live
+      const ended = branch.page === 'listed' ? Bun.semver.order(version, latest) > 0 : version !== gray
+      if (branch.page && ended) update('ended', version, pr, branch)
     }
   }
 
-  return actions
+  return actions.filter((action) => !state.manual.has(action.version))
 }
 
 // ---------- The part of a PR description the workflow owns ----------
@@ -166,6 +182,7 @@ export function planSync(state: SyncState): SyncAction[] {
 const SECTION = /<!-- release-sync:start stage=(gray|full) -->[\s\S]*?<!-- release-sync:end -->/
 
 export const ENDED_MARKER = '<!-- release-sync:rollout-ended -->'
+export const RESUMED_MARKER = '<!-- release-sync:rollout-resumed -->'
 
 export const stageOf = (body: string | null): SyncPr['stage'] =>
   (SECTION.exec(body ?? '')?.[1] as 'gray' | 'full' | undefined) ?? null

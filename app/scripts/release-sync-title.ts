@@ -86,6 +86,11 @@ const MajorCopy = Copy.extend({
 const notes = LOCALES.map((l) => `<notes locale="${l}">\n${releasePages[l].body.trim()}\n</notes>`).join('\n\n')
 const client = new Anthropic()
 
+/** The schema only checks the shape. Empty text would no longer be the placeholder, and pass for finished copy */
+const isComplete = ({ title, summary, highlights }: { title: string; summary: string; highlights?: string[] }) =>
+  [title, summary, ...(highlights ?? [])].every((text) => text.trim()) &&
+  (!highlights || (highlights.length >= 2 && highlights.length <= 4))
+
 /** Asks for copy in all three locales. Any failure leaves the placeholder, so the PR still opens and says so */
 async function ask<T extends typeof Copy>(copy: T, system: string, subject: string) {
   try {
@@ -100,7 +105,8 @@ async function ask<T extends typeof Copy>(copy: T, system: string, subject: stri
       messages: [{ role: 'user', content: `${subject}.\n\n${notes}` }],
     })
     if (response.stop_reason === 'end_turn' && response.parsed_output) {
-      return response.parsed_output as Record<Locale, z.infer<T>>
+      const answer = response.parsed_output as Record<Locale, z.infer<T>>
+      if (LOCALES.every((locale) => isComplete(answer[locale]))) return answer
     }
     console.log(`${subject}: no usable answer (${response.stop_reason}), left for a person`)
   } catch (error) {

@@ -124,13 +124,13 @@ Some products publish their release notes themselves, in all three locales. For 
 | Completes, link-only pages are on `main` | Opens a PR that removes `unlisted` and adds the fetched sources. Title, summary, text and release date stay as they are | `feat(<product>): list <version> now that the rollout is complete` |
 | Completes, the link-only PR is still open | Updates that PR to list the version, on top of any edits made there | `feat(<product>): release notes for <version>` |
 | Completes, no pages yet | Opens a PR with listed pages | `feat(<product>): release notes for <version>` |
-| Stops before completing, the link-only PR is still open | Comments on the PR once and turns auto-merge off. Ask the user whether to close it | unchanged |
+| Stops, or is rolled back after completing, and the PR is still open | Comments on the PR once and turns auto-merge off. Ask the user whether to close it. If the version is rolled out again, the workflow updates the PR and turns auto-merge back on | unchanged |
 
 Claude writes the title and summary from the notes, and the summary of a new major version. When everything is ready the workflow sets the PR to auto-merge, so it goes live as soon as someone approves it; the `notify` workflow asks for the approval on Slack.
 
 The PR is left without auto-merge, with what needs doing in its description, for a preview version (its notes are cumulative), a missing locale, or a title or major-version summary Claude didn't write. When the user asks you to finish such a PR, check out its branch, do what the description lists, push to the same branch, and follow the gates from step 4 as usual. The workflow never overwrites commits on the branch.
 
-If the notes changed between the link-only page and the full rollout, the PR description lists the differences; the page itself isn't changed. A PR closed without merging isn't opened again. An older version that is still `unlisted` is left alone: only the version everyone currently gets is listed.
+If the notes changed between the link-only page and the full rollout, the PR description lists the differences; the page itself isn't changed. A PR closed without merging isn't opened again. A version with an open PR from a hand-made `release/<product>-<version>` branch is left to that PR. An older version that is still `unlisted` is left alone: only the version everyone currently gets is listed.
 
 ## Link-only releases (staged rollout)
 

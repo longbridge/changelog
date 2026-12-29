@@ -1,15 +1,12 @@
-/** What the release-sync scripts share: the action they were started for, git and gh. */
+/** What the release-sync scripts share: the action they were started for, git and step outputs. */
 import fs from 'node:fs/promises'
 import { getProduct, type ProductConfig, type ReleaseNotesJsonSource } from '../../config/products.config'
 import { REPO_ROOT } from './paths'
 import { ACTION_KINDS, versionOfBranch, type ActionKind, type SyncAction } from './rollout'
 
 /** Runs a command in the repository root and returns its output. Arguments are passed as is, without a shell */
-export function run(command: string[], options: { input?: string; allow?: number[] } = {}): string {
-  const result = Bun.spawnSync(command, {
-    cwd: REPO_ROOT,
-    stdin: options.input === undefined ? 'ignore' : Buffer.from(options.input),
-  })
+export function run(command: string[], options: { allow?: number[] } = {}): string {
+  const result = Bun.spawnSync(command, { cwd: REPO_ROOT, stdin: 'ignore' })
   if (result.exitCode !== 0 && !options.allow?.includes(result.exitCode)) {
     throw new Error(`${command.slice(0, 3).join(' ')} failed (${result.exitCode}): ${result.stderr.toString().trim()}`)
   }

@@ -10,7 +10,7 @@
 import fs from 'node:fs/promises'
 import { LOCALES } from '../config/site.config'
 import { contentFile } from './lib/paths'
-import { exists, writeMajorShells, writePages, type ReleaseGroup } from './lib/pages'
+import { exists, removeUnlisted, writeMajorShells, writePages, type ReleaseGroup } from './lib/pages'
 import { fetchReleases, fromReleaseNotesEntry, type ReleaseNotesJsonEntry } from './lib/provider'
 import { normalize, type NormalizedRelease } from './lib/release'
 import { writeRaw } from './lib/store'
@@ -59,9 +59,7 @@ if (kind === 'list' || kind === 'publish') {
   for (const locale of LOCALES) {
     const file = contentFile(locale, product.id, `v${version}`)
     if (!(await exists(file))) continue
-    const page = await fs.readFile(file, 'utf8')
-    const end = page.indexOf('\n---', 3)
-    await fs.writeFile(file, page.slice(0, end).replace(/^unlisted: *true *\r?\n/m, '') + page.slice(end))
+    await fs.writeFile(file, removeUnlisted(await fs.readFile(file, 'utf8')))
   }
 }
 

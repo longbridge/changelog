@@ -9,6 +9,8 @@ import {
   type SyncBranch,
   type SyncPr,
   type SyncState,
+  versionOfBranch,
+  versionOfManualBranch,
 } from './rollout'
 
 const SHA = 'a'.repeat(40)
@@ -30,6 +32,7 @@ const state = (changes: Partial<SyncState> = {}): SyncState => ({
   ]),
   branches: new Map(),
   prs: [],
+  manual: new Set(),
   ...changes,
 })
 const withPage = (version: string, page: 'listed' | 'unlisted') => new Map([...state().pages, [version, page]] as const)
@@ -65,6 +68,62 @@ describe('gray rollout', () => {
     expect(planSync(state(aborted))).toEqual([{ kind: 'ended', version: '1.4.2', branch: BRANCH, sha: SHA, pr: '80' }])
     expect(planSync(state({ ...aborted, prs: [pr({ endedNoted: true })] }))).toEqual([])
   })
+})
+
+describe('rollout that stops and resumes', () => {
+  const noted = [pr({ endedNoted: true })]
+  const update = (kind: string) => [{ kind, version: '1.4.2', branch: BRANCH, sha: SHA, pr: '80' } as never]
+
+  test('gray again: refreshes the PR until the note is gone, and a second stop is noted again', () => {
+    expect(planSync(state({ gray: '1.4.2', branches: branch(), prs: noted }))).toEqual(update('gray'))
+    expect(planSync(state({ gray: '1.4.2', branches: branch(), prs: [pr()] }))).toEqual([])
+    expect(planSync(state({ branches: branch(), prs: [pr()] }))).toEqual(update('ended'))
+  })
+  test('goes straight to everyone: publishes', () => {
+    expect(planSync(state({ ...full, branches: branch(), prs: noted }))).toEqual(update('publish'))
+  })
+
+  const listed = branch({ page: 'listed', hasSources: true })
+  const fullPr = pr({ stage: 'full' })
+  test('full release rolled back: ended, once', () => {
+    expect(planSync(state({ branches: listed, prs: [fullPr] }))).toEqual(update('ended'))
+    expect(planSync(state({ branches: listed, prs: [{ ...fullPr, endedNoted: true }] }))).toEqual([])
+  })
+  test('rolled back to a new gray rollout: the listed pages are still ended, once', () => {
+    expect(planSync(state({ gray: '1.4.2', branches: listed, prs: [fullPr] }))).toEqual(update('ended'))
+    expect(planSync(state({ gray: '1.4.2', branches: listed, prs: [{ ...fullPr, endedNoted: true }] }))).toEqual([])
+  })
+  test('full again: updates the PR until the note is gone', () => {
+    const again = { ...full, branches: listed }
+    expect(planSync(state({ ...again, prs: [{ ...fullPr, endedNoted: true }] }))).toEqual(update('publish'))
+    expect(planSync(state({ ...again, prs: [fullPr] }))).toEqual([])
+    const pages = withPage('1.4.2', 'unlisted')
+    expect(planSync(state({ ...again, pages, prs: [{ ...fullPr, endedNoted: true }] }))).toEqual(update('list'))
+  })
+  test('listed pages of a superseded version stay as they are', () => {
+    const latest = { latest: '1.4.10', stable: ['1.4.10', '1.4.2'], pages: withPage('1.4.10', 'listed') }
+    expect(planSync(state({ ...latest, branches: listed, prs: [fullPr] }))).toEqual([])
+  })
+})
+
+test('a version with a hand-made PR is left alone, others are not', () => {
+  const manual = new Set(['1.4.2'])
+  expect(planSync(state({ gray: '1.4.2', manual }))).toEqual([])
+  expect(planSync(state({ ...full, manual }))).toEqual([])
+  expect(planSync(state({ ...full, manual, pages: withPage('1.4.2', 'unlisted') }))).toEqual([])
+  expect(planSync(state({ gray: '1.4.3', manual }))).toEqual([fresh('gray', '1.4.3') as never])
+})
+
+test('branch names', () => {
+  const manual = (name: string) => versionOfManualBranch('longbridge-pro', name)
+  expect(manual('release/longbridge-pro-1.4.2')).toBe('1.4.2')
+  expect(manual('release/longbridge-pro-1.4.2-listed')).toBe('1.4.2')
+  expect(manual('release/longbridge-pro-1.5.0-preview.0')).toBe('1.5.0-preview.0')
+  for (const other of [BRANCH, 'release/longbridge-ai-1.4.2', 'release/longbridge-pro-1.3-listed', 'x/release/longbridge-pro-1.4.2']) {
+    expect(manual(other)).toBe(null)
+  }
+  expect(versionOfBranch('longbridge-pro', BRANCH)).toBe('1.4.2')
+  expect(versionOfBranch('longbridge-pro', 'release/longbridge-pro-1.4.2')).toBe(null)
 })
 
 describe('full rollout', () => {
