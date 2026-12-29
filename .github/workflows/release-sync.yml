@@ -21,7 +21,7 @@
 # whether it is ready to merge or what needs doing.
 #
 # Everything on GitHub is done with GITHUB_TOKEN, so PRs come from github-actions[bot] and there is no token to renew.
-# GitHub doesn't run workflows for what GITHUB_TOKEN does, so the publish step starts check.yml and preview.yml on the
+# GitHub holds the pull_request workflows of such a PR until somebody approves them, so the publish step starts check.yml and preview.yml on the
 # PR's branch itself; preview.yml then posts the PR on Slack. Auto-merge is never turned on here: a merge made on
 # behalf of GITHUB_TOKEN wouldn't start the production deployment.
 #

@@ -11,8 +11,9 @@
 # Without the token the job builds but skips the deployment.
 #
 # PRs from forks don't get secrets, so they are built by preview-fork-build.yml and deployed by
-# preview-fork-deploy.yml instead. GitHub runs nothing for PRs opened with
-# GITHUB_TOKEN: release-sync starts this workflow for its PRs, those of sync.yml get no preview.
+# preview-fork-deploy.yml instead. GitHub holds the runs of PRs opened with
+# GITHUB_TOKEN until somebody approves them: release-sync starts this workflow for its PRs, those of sync.yml wait for
+# the approval.
 name: preview
 
 on:

@@ -62,7 +62,7 @@ Workflows live in `../.github/workflows/`:
 
 | File | Trigger | What it does |
 | --- | --- | --- |
-| `check.yml` | PR to `main`, or started by `release-sync` for its PRs | `check` + `check:assets`; must pass to merge |
+| `check.yml` | PR to `main`, or started by `release-sync` for its PRs | `check` + `check:assets`; must pass to merge. For `release-sync` PRs it also sets the result as a commit status, because GitHub ignores manually started runs on a PR |
 | `preview.yml` | PR to `main` from a branch of this repository, or started by `release-sync` for its PRs | Build with drafts → Cloudflare Pages → sticky PR comment with the links. For `release-sync` PRs also a Slack message |
 | `preview-fork-build.yml` | PR to `main` from a fork | Build with drafts on a GitHub-hosted runner, no secrets; uploads the site as an artifact. First-time contributors need a maintainer to approve the run |
 | `preview-fork-deploy.yml` | `preview-fork-build` finished | Runs the version on `main`: deploys the artifact to Cloudflare Pages (static files only) and comments the links. Runs no code from the PR |

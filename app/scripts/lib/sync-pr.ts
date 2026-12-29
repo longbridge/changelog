@@ -42,8 +42,8 @@ export interface PrUpdate {
 }
 
 /**
- * GitHub doesn't start workflows for what GITHUB_TOKEN does, except when it is asked to run one. So the required check
- * and the preview are started here, on the PR's branch. The preview posts the PR on Slack when it is done.
+ * GitHub holds the workflows of a PR opened with GITHUB_TOKEN until somebody approves them, but runs one it is asked
+ * to run. So the required check and the preview are started here, on the PR's branch. The preview posts the PR on Slack when it is done.
  */
 async function startChecks(github: GitHub, number: number, { branch, title, ready }: PrUpdate): Promise<void> {
   await github.request('POST', 'actions/workflows/check.yml/dispatches', { ref: branch })
