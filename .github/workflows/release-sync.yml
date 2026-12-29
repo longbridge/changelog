@@ -1,5 +1,5 @@
 # Follows a product's rollouts: a version goes out to part of the users → a PR with link-only pages; it reaches
-# everyone → a PR that lists it on the site. A person always merges or approves the PR.
+# everyone → a PR that lists it on the site. A person always reviews and merges the PR.
 #
 # Longbridge Pro publishes where a rollout stands (`rollout` in config/products.config.ts). `plan` compares that with
 # the pages on main and the sync PRs that exist, and `sync` runs once per version that needs something:
@@ -7,9 +7,9 @@
 #            open PR when a rollout that had stopped resumes
 #   publish  everyone has it and main has no page: listed pages. Updates the gray PR when that is still open
 #   list     everyone has it and its page on main is link-only: removes `unlisted`, adds the fetched sources
-#   preview  a new preview-channel version. Never auto-merges: its notes are cumulative and need cutting down
+#   preview  a new preview-channel version. Always needs work: its notes are cumulative and need cutting down
 #   ended    the rollout behind an open PR stopped, or was rolled back after everyone had it: comments once and
-#            turns auto-merge off. When the version is rolled out again, the PR is updated and auto-merge comes back
+#            turns auto-merge off if somebody turned it on. When the version is rolled out again, the PR is updated
 # With nothing to do, `sync` doesn't run. The decisions are in app/scripts/lib/rollout.ts, with tests next to it.
 #
 # Every version has its own branch, `sync/<product>-<version>`. The workflow only adds commits on top of it and gives
@@ -17,26 +17,25 @@
 # A version somebody has an open `release/<product>-<version>` PR for is left to them.
 #
 # The notes are curated and trilingual, so the pages need no rewriting. Titles, summaries and a new major version's
-# summary are written by Claude from the notes when the secret ANTHROPIC_API_KEY is set. A PR is set to auto-merge
-# only when everything is ready; otherwise it says what needs doing. Turning auto-merge on makes the notify workflow
-# post the PR on Slack. It then goes live when somebody other than the PR's author approves it, or when the author,
-# who can't approve their own PR, merges it as an admin. Pushing to a PR dismisses its approval, so auto-merge is then
-# turned off and on again.
+# summary are written by Claude from the notes when the secret ANTHROPIC_API_KEY is set. The PR's description says
+# whether it is ready to merge or what needs doing.
+#
+# Everything on GitHub is done with GITHUB_TOKEN, so PRs come from github-actions[bot] and there is no token to renew.
+# GitHub doesn't run workflows for what GITHUB_TOKEN does, so the publish step starts check.yml and preview.yml on the
+# PR's branch itself; preview.yml then posts the PR on Slack. Auto-merge is never turned on here: a merge made on
+# behalf of GITHUB_TOKEN wouldn't start the production deployment.
 #
 # Triggers:
-#   - repository_dispatch `release-published` with client_payload.product, sent by the product's publish workflow
-#   - manual run, also to catch up after a missed dispatch or a failed run: it reads where the rollout stands now
+#   - a push to `release-signal/<product>`, made by the product's publish workflow with a deploy key of this repository.
+#     The push is only a signal: an empty commit on top of main, so that this file is the one from main. A new product
+#     needs its branch under `on.push` below
+#   - manual run, also to catch up after a missed signal or a failed run: it reads where the rollout stands now
 # There is no schedule. A failed run is reported on Slack (`alert`).
-#
-# The PR is opened with a personal access token: PRs opened with GITHUB_TOKEN don't trigger other workflows, so the
-# required check and the preview would never run. Needs the repository secret CHANGELOG_BOT_TOKEN, a fine-grained
-# token for this repository only (contents and pull requests: write). Its owner is the author of the PRs. The product's
-# publish workflow sends the dispatch with the same token, so renew it in both places before it expires.
 name: release-sync
 
 on:
-  repository_dispatch:
-    types: [release-published]
+  push:
+    branches: [release-signal/longbridge-pro]
   workflow_dispatch:
     inputs:
       product:
@@ -50,10 +49,10 @@ permissions:
   pull-requests: read
 
 env:
-  PRODUCT: ${{ github.event.client_payload.product || inputs.product || 'longbridge-pro' }}
+  PRODUCT: ${{ inputs.product || 'longbridge-pro' }}
 
 concurrency:
-  group: release-sync-${{ github.event.client_payload.product || inputs.product || 'longbridge-pro' }}
+  group: release-sync-${{ inputs.product || 'longbridge-pro' }}
   cancel-in-progress: false
 
 defaults:
@@ -77,6 +76,8 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # Not the signal commit
+          ref: main
           # Reads the pages on main and on the sync branches
           fetch-depth: 0
       # The bun cache is shared across runners, and on the public runners a restored cache leaves no bun
@@ -100,6 +101,11 @@ jobs:
     if: needs.plan.outputs.actions != '[]'
     runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '["public","Linux","X64"]') }}
     timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      # Starts check.yml and preview.yml
+      actions: write
     strategy:
       # A version that fails doesn't hold up the others
       fail-fast: false
@@ -119,9 +125,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # Not the signal commit
+          ref: main
           # All branches: the version's branch is continued when it exists
           fetch-depth: 0
-          # The publish step pushes with CHANGELOG_BOT_TOKEN instead
+          # Only the publish step gets a token that can push
           persist-credentials: false
       # The bun cache is shared across runners, and on the public runners a restored cache leaves no bun
       # at ~/.bun/bin. Downloading bun takes a few seconds, so skip the cache
@@ -150,18 +158,9 @@ jobs:
         id: report
         run: bun run scripts/release-sync-report.ts
 
-      - name: Check the token
-        env:
-          GH_TOKEN: ${{ secrets.CHANGELOG_BOT_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::The repository secret CHANGELOG_BOT_TOKEN is not set, so no PR can be opened"
-            exit 1
-          fi
-
       - name: Publish
         env:
-          GH_TOKEN: ${{ secrets.CHANGELOG_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           READY: ${{ steps.report.outputs.ready }}
           TITLE: ${{ steps.report.outputs.title }}
           BODY: ${{ steps.report.outputs.body }}
@@ -186,6 +185,6 @@ jobs:
           [ -n "$SLACK_APPROVER_ID" ] && mention="<@$SLACK_APPROVER_ID> "
           text="${mention}更新日志自动流程失败：*${PRODUCT}*
           日志：${RUN_URL}
-          不会自动重试。处理后请在 Actions 里手动运行一次 release-sync。令牌 CHANGELOG_BOT_TOKEN 过期也会导致失败。"
+          不会自动重试。处理后请在 Actions 里手动运行一次 release-sync。"
           jq -n --arg text "$text" '{text: $text}' |
             curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"

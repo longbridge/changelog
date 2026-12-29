@@ -1,5 +1,6 @@
-# When a PR is set to auto-merge (the agent does this when the product manager says "go live", release-sync when a
-# page is ready), post a Slack message asking to review the preview and then approve or merge the PR.
+# When a PR is set to auto-merge (the agent does this when the product manager says "go live"), post a Slack
+# message asking to review the preview and then approve or merge the PR. PRs opened by release-sync are posted by
+# preview.yml instead.
 #
 # One-time setup in Settings → Secrets and variables → Actions:
 #   Secret  SLACK_WEBHOOK_URL   Slack Incoming Webhook for the channel or DM to notify

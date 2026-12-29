@@ -1,6 +1,6 @@
 /**
  * Last step of the release-sync workflow, and the only one that changes anything on GitHub: commits the generated
- * files, pushes them on top of the version's branch, opens or updates its PR, and turns auto-merge on or off.
+ * files, pushes them on top of the version's branch, opens or updates its PR, and starts its check and preview.
  * For a rollout that stopped or was rolled back it only turns auto-merge off and comments.
  *
  *   GH_TOKEN=... PRODUCT=... KIND=... VERSION=... BRANCH=... SHA=... PR=... READY=... TITLE=... BODY=... \
@@ -48,4 +48,4 @@ const number = await publishPr(github, {
   ready,
   push: head === sha ? null : push,
 })
-console.log(`#${number}: ${TITLE} (auto-merge ${ready ? 'on' : 'off'})`)
+console.log(`#${number}: ${TITLE} (${ready ? 'ready' : 'needs work'})`)

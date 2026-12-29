@@ -6,8 +6,8 @@
  *
  *   ANTHROPIC_API_KEY=... PRODUCT=longbridge-pro VERSION=1.4.2 bun run scripts/release-sync-title.ts
  *
- * Without ANTHROPIC_API_KEY it does nothing; the report then lists the placeholder titles and the PR is not
- * set to auto-merge. A person still approves or merges every PR before it goes live.
+ * Without ANTHROPIC_API_KEY it does nothing; the report then lists the placeholder titles as work to do. A person
+ * approves and merges every PR before it goes live.
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'

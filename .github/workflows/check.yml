@@ -8,6 +8,8 @@ name: check
 on:
   pull_request:
     branches: [main]
+  # release-sync starts it on the branch of a PR it opened: GitHub runs nothing for PRs opened with GITHUB_TOKEN
+  workflow_dispatch:
 
 defaults:
   run:
@@ -17,7 +19,7 @@ jobs:
   check:
     # This repository is public: PRs from forks run untrusted code (bun install scripts), so they stay on a
     # GitHub-hosted runner and only branches of this repository use the self-hosted one
-    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && fromJSON(vars.LINUX_RUNNER || '["public","Linux","X64"]') || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.LINUX_RUNNER || '["public","Linux","X64"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

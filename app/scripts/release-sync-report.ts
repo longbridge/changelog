@@ -1,6 +1,6 @@
 /**
  * Used by the release-sync workflow after release-sync-generate and release-sync-title: looks at the version's
- * files, decides whether the PR can be set to auto-merge, and writes its title and description.
+ * files, decides whether the PR is ready to merge, and writes its title and description.
  *
  *   PRODUCT=... KIND=... VERSION=... BRANCH=... bun run scripts/release-sync-report.ts
  *
@@ -130,8 +130,8 @@ const body = [
   ...intro,
   '',
   ready
-    ? '**Ready to publish.** Review the Cloudflare Pages preview, then merge this PR, or approve it if you are not its author: auto-merge is on. Merging deploys production. To change the wording, push to this branch first.'
-    : '**Needs work before publishing.** Auto-merge is off:',
+    ? '**Ready to publish.** Review the Cloudflare Pages preview, then approve and merge this PR. Merging deploys production. To change the wording, push to this branch first.'
+    : '**Needs work before publishing:**',
   ...(ready ? [] : ['', ...bullets(problems)]),
   ...section('Text that differs from the source', differences.length ? ['The pages were not changed. Check whether they need the same edit.', '', ...differences] : []),
   ...section('Pages', bullets(pages)),
