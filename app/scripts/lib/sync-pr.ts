@@ -18,11 +18,14 @@ export const isEndedNote = (comment: PrComment) =>
 export const listComments = (github: GitHub, number: number) =>
   github.list<PrComment>(`issues/${number}/comments?per_page=100`)
 
-/** Turns auto-merge off and says why, once: the plan doesn't ask again while the comment has its marker */
+/**
+ * Turns auto-merge off, in case somebody turned it on, and says why. Once: the plan doesn't ask again while the
+ * comment has its marker
+ */
 export async function endPr(github: GitHub, number: number, version: string): Promise<void> {
-  await github.setAutoMerge(number, false)
+  await github.disableAutoMerge(number)
   await github.request('POST', `issues/${number}/comments`, {
-    body: `${ENDED_MARKER}\nThe rollout of ${version} stopped or was rolled back, so this PR no longer matches who has the version. Auto-merge is off so that its page doesn't go live by accident. Close this PR if the version was dropped. If the rollout resumes, the workflow updates this PR and turns auto-merge back on when it is ready.`,
+    body: `${ENDED_MARKER}\nThe rollout of ${version} stopped or was rolled back, so this PR no longer matches who has the version. Auto-merge is off so that its page doesn't go live by accident. Close this PR if the version was dropped. If the rollout resumes, the workflow updates this PR and asks for a review again.`,
   })
 }
 
@@ -38,9 +41,21 @@ export interface PrUpdate {
   push: (() => void) | null
 }
 
+/**
+ * GitHub holds the workflows of a PR opened with GITHUB_TOKEN until somebody approves them, but runs one it is asked
+ * to run. So the required check and the preview are started here, on the PR's branch. The preview posts the PR on Slack when it is done.
+ */
+async function startChecks(github: GitHub, number: number, { branch, title, ready }: PrUpdate): Promise<void> {
+  await github.request('POST', 'actions/workflows/check.yml/dispatches', { ref: branch })
+  await github.request('POST', 'actions/workflows/preview.yml/dispatches', {
+    ref: branch,
+    inputs: { pr: String(number), title, state: ready ? 'ready' : 'needs-work' },
+  })
+}
+
 /** Pushes the branch and opens or updates its PR. Returns the PR's number */
 export async function publishPr(github: GitHub, update: PrUpdate): Promise<number> {
-  const { branch, title, section, ready, push } = update
+  const { branch, title, section, push } = update
 
   if (update.number === null) {
     push?.()
@@ -55,20 +70,22 @@ export async function publishPr(github: GitHub, update: PrUpdate): Promise<numbe
     } catch (error) {
       console.log(`No label: ${error instanceof Error ? error.message : error}`)
     }
-    await github.setAutoMerge(number, ready)
+    try {
+      await startChecks(github, number, update)
+    } catch (error) {
+      // The PR exists now, so another run of this workflow would find nothing to do
+      const reason = error instanceof Error ? error.message : error
+      throw new Error(`#${number} is open, but run "check" and "preview" on ${branch} by hand: ${reason}`)
+    }
     return number
   }
 
   const { number } = update
-  if (push) {
-    // A push dismisses the approval, and the notify workflow only asks for a new one when auto-merge is turned on.
-    // Off before the push, so that a run that fails after it still turns it on next time
-    await github.setAutoMerge(number, false)
-    push()
-  }
-  // The title goes first because the notification shows it
+  // If somebody turned auto-merge on, that was for what the PR contained before
+  await github.disableAutoMerge(number)
+  push?.()
   await github.request('PATCH', `pulls/${number}`, { title })
-  await github.setAutoMerge(number, ready)
+  await startChecks(github, number, update)
   const { body } = await github.request<{ body: string | null }>('GET', `pulls/${number}`)
   await github.request('PATCH', `pulls/${number}`, { body: mergeBody(body, section) })
 

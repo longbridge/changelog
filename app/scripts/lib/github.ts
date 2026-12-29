@@ -55,7 +55,9 @@ export class GitHub {
   /** `path` is relative to the repository, e.g. `pulls/12` */
   async request<T = unknown>(method: string, path: string, input?: unknown): Promise<T> {
     const response = await this.#send(method, `${this.#apiUrl}/repos/${this.repo}/${path}`, input)
-    return (await response.json()) as T
+    // Some calls answer 204 without a body
+    const text = await response.text()
+    return (text ? JSON.parse(text) : undefined) as T
   }
 
   /** Every page of a list */
@@ -81,8 +83,8 @@ export class GitHub {
     return data
   }
 
-  /** Turns auto-merge on (squash) or off. Does nothing when it already is */
-  async setAutoMerge(number: number, on: boolean): Promise<void> {
+  /** Turns auto-merge off. Does nothing when it already is */
+  async disableAutoMerge(number: number): Promise<void> {
     const [owner, name] = this.repo.split('/')
     const { repository } = await this.graphql<{
       repository: { pullRequest: { id: string; autoMergeRequest: { enabledAt: string } | null } }
@@ -93,13 +95,9 @@ export class GitHub {
       { owner, name, number },
     )
     const { id, autoMergeRequest } = repository.pullRequest
-    if (Boolean(autoMergeRequest) === on) return
+    if (!autoMergeRequest) return
     await this.graphql(
-      on
-        ? `mutation($id: ID!) {
-            enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId }
-          }`
-        : `mutation($id: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }`,
+      `mutation($id: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }`,
       { id },
     )
   }

@@ -62,15 +62,15 @@ Workflows live in `../.github/workflows/`:
 
 | File | Trigger | What it does |
 | --- | --- | --- |
-| `check.yml` | PR to `main` | `check` + `check:assets`; must pass to merge |
-| `preview.yml` | PR to `main` from a branch of this repository | Build with drafts → Cloudflare Pages → sticky PR comment with the links |
+| `check.yml` | PR to `main`, or started by `release-sync` for its PRs | `check` + `check:assets`; must pass to merge. For `release-sync` PRs it also sets the result as a commit status, because GitHub ignores manually started runs on a PR |
+| `preview.yml` | PR to `main` from a branch of this repository, or started by `release-sync` for its PRs | Build with drafts → Cloudflare Pages → sticky PR comment with the links. For `release-sync` PRs also a Slack message |
 | `preview-fork-build.yml` | PR to `main` from a fork | Build with drafts on a GitHub-hosted runner, no secrets; uploads the site as an artifact. First-time contributors need a maintainer to approve the run |
 | `preview-fork-deploy.yml` | `preview-fork-build` finished | Runs the version on `main`: deploys the artifact to Cloudflare Pages (static files only) and comments the links. Runs no code from the PR |
 | `preview-cleanup.yml` | PR closed or merged | Deletes all of the PR's preview deployments, for branches and forks alike. Runs no code from the PR |
 | `notify.yml` | PR set to auto-merge | Posts a Slack message asking to review the preview and approve or merge, with the preview and PR links. Needs the `SLACK_WEBHOOK_URL` secret (optional `SLACK_APPROVER_ID` to @mention) |
 | `deploy.yml` | Push to `main` | Check → build → upload to OSS with `bun run deploy` |
 | `sync.yml` | Daily schedule, or manual | Fetch + transform; if anything changed, open (or update) a PR from the `sync/releases` branch. Never auto-merges |
-| `release-sync.yml` | `repository_dispatch` `release-published` from a product's publish workflow, or manual (no schedule) | Follow one product's rollouts: link-only pages when a version starts rolling out, listed once everyone has it. `scripts/release-sync-plan.ts` decides what to do (logic and tests in `scripts/lib/rollout.ts`); then, per version, `-generate` writes the pages, `-title` has Claude write titles and summaries, `-report` writes the PR description and `-publish` pushes to `sync/<product>-<version>` and opens or updates the PR, with auto-merge when everything is ready. A failed run is reported on Slack. Needs the secrets `CHANGELOG_BOT_TOKEN` (fine-grained personal access token for this repo, contents and pull requests: write; its owner is the PR author) and `ANTHROPIC_API_KEY`; without the latter the PR opens without auto-merge |
+| `release-sync.yml` | Push to `release-signal/<product>` by the product's publish workflow, or manual (no schedule) | Follow one product's rollouts: link-only pages when a version starts rolling out, listed once everyone has it. `scripts/release-sync-plan.ts` decides what to do (logic and tests in `scripts/lib/rollout.ts`); then, per version, `-generate` writes the pages, `-title` has Claude write titles and summaries, `-report` writes the PR description and `-publish` pushes to `sync/<product>-<version>` and opens or updates the PR and starts `check.yml` and `preview.yml` for it. A failed run is reported on Slack. Uses `GITHUB_TOKEN`; the product's publish workflow pushes the signal with a deploy key of this repository (write access). Needs the secret `ANTHROPIC_API_KEY`; without it the titles are left to fill in |
 
 ### Deployment targets
 

@@ -8,6 +8,8 @@ let log: string[]
 let autoMerge: boolean
 let body: string
 let comments: PrComment[]
+/** Workflow runs asked for */
+let started: unknown[]
 /** Fails the first request whose log line starts with this */
 let failAt: string
 
@@ -17,7 +19,7 @@ const server = Bun.serve({
     const url = new URL(request.url)
     const input = request.method === 'GET' ? null : await request.json()
     let line = `${request.method} ${url.pathname.replace('/repos/o/r/', '')}`
-    if (url.pathname === '/graphql') line = /(enable|disable)PullRequestAutoMerge/.exec(input.query)?.[1] ?? 'query'
+    if (url.pathname === '/graphql') line = input.query.includes('disablePullRequestAutoMerge') ? 'disable' : 'query'
     if (request.method === 'PATCH') line += ` ${Object.keys(input)}`
     if (line !== 'query') log.push(line)
     if (request.headers.get('authorization') !== 'Bearer secret') return new Response('no token', { status: 401 })
@@ -26,12 +28,16 @@ const server = Bun.serve({
       if (url.pathname === '/graphql') return Response.json({ data: null, errors: [{ message: 'not allowed' }] })
       return new Response('broken', { status: 500 })
     }
+    if (line.endsWith('/dispatches')) {
+      started.push(input)
+      return new Response(null, { status: 204 })
+    }
     if (line === 'query') {
       const autoMergeRequest = autoMerge ? { enabledAt: 'x' } : null
       return Response.json({ data: { repository: { pullRequest: { id: 'id', autoMergeRequest } } } })
     }
     if (url.pathname === '/graphql') {
-      autoMerge = line === 'enable'
+      autoMerge = false
       return Response.json({ data: {} })
     }
     if (line === 'GET issues/80/comments') {
@@ -54,6 +60,7 @@ beforeEach(() => {
   autoMerge = false
   body = `Mine\n\n${wrapSection('gray', 'old')}`
   comments = []
+  started = []
   failAt = ''
 })
 const update = (push: boolean, number: number | null = 80, ready = true) =>
@@ -63,34 +70,47 @@ const update = (push: boolean, number: number | null = 80, ready = true) =>
   })
 const writes = () => log.filter((line) => !line.startsWith('GET'))
 
-test('opens a PR, and a missing label does not stop it', async () => {
+const CHECK = 'POST actions/workflows/check.yml/dispatches'
+const PREVIEW = 'POST actions/workflows/preview.yml/dispatches'
+
+test('opens a PR and starts its checks, and a missing label does not stop it', async () => {
   failAt = 'POST issues/80/labels'
   expect(await update(true, null)).toBe(80)
-  expect(writes()).toEqual(['push', 'POST pulls', 'POST issues/80/labels', 'enable'])
+  expect(writes()).toEqual(['push', 'POST pulls', 'POST issues/80/labels', CHECK, PREVIEW])
+  expect(started).toEqual([{ ref: 'b' }, { ref: 'b', inputs: { pr: '80', title: 't', state: 'ready' } }])
 })
 
-test('a push while auto-merge is on turns it off and on again', async () => {
+test('a new PR whose checks did not start says what to run by hand', async () => {
+  failAt = PREVIEW
+  await expect(update(true, null)).rejects.toThrow('#80 is open, but run "check" and "preview" on b by hand')
+})
+
+test('an update turns auto-merge off before the push and leaves it off', async () => {
   autoMerge = true
   await update(true)
-  expect(writes()).toEqual(['disable', 'push', 'PATCH pulls/80 title', 'enable', 'PATCH pulls/80 body'])
+  expect(writes()).toEqual(['disable', 'push', 'PATCH pulls/80 title', CHECK, PREVIEW, 'PATCH pulls/80 body'])
+  expect(autoMerge).toBe(false)
   expect(body).toBe(`Mine\n\n${wrapSection('full', 'new')}`)
 })
 
-test('auto-merge stays as it is without a push, and goes off when not ready', async () => {
-  autoMerge = true
-  await update(false)
-  expect(writes()).toEqual(['PATCH pulls/80 title', 'PATCH pulls/80 body'])
+test('a PR that needs work is announced as such', async () => {
   await update(false, 80, false)
-  expect(autoMerge).toBe(false)
+  expect(started.at(-1)).toMatchObject({ inputs: { state: 'needs-work' } })
 })
 
-test('a GraphQL error fails the run before the stage changes, and the next run finishes', async () => {
+test('a GraphQL error stops the run before the push', async () => {
   autoMerge = true
-  failAt = 'enable'
+  failAt = 'disable'
   await expect(update(true)).rejects.toThrow('not allowed')
+  expect(writes()).toEqual(['disable'])
+})
+
+test('when the checks do not start the stage stays, and the next run finishes', async () => {
+  failAt = CHECK
+  await expect(update(true)).rejects.toThrow('500')
   expect(stageOf(body)).toBe('gray')
   await update(false)
-  expect([autoMerge, stageOf(body)]).toEqual([true, 'full'])
+  expect(stageOf(body)).toBe('full')
 })
 
 test('ended is noted, cleared last on resume, and can be noted again', async () => {
@@ -100,7 +120,7 @@ test('ended is noted, cleared last on resume, and can be noted again', async () 
   await endPr(github, 80, '1.4.2')
   expect([autoMerge, await noted()]).toEqual([false, 1])
   await update(false)
-  expect([autoMerge, await noted()]).toEqual([true, 0])
+  expect([started.length, await noted()]).toEqual([2, 0])
   expect(log.at(-3)).toBe('PATCH issues/comments/1 body')
   expect(comments[0].body).toContain(ENDED_MARKER)
   await endPr(github, 80, '1.4.2')
