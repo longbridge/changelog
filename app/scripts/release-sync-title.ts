@@ -1,18 +1,17 @@
 /**
  * Used by the release-sync workflow after release-sync-generate: a new page starts with the placeholder title
  * "<product name> <version>" and the first item as its summary, and a new major-version summary starts empty.
- * This asks Claude for public copy in each locale, written only from that version's own notes, and writes it into
+ * This asks a language model for public copy in each locale, written only from that version's own notes, and writes it into
  * the frontmatter. Anything whose title is no longer the placeholder has been edited and is left alone.
  *
- *   ANTHROPIC_API_KEY=... PRODUCT=longbridge-pro VERSION=1.4.2 bun run scripts/release-sync-title.ts
+ *   ONE_API_URL=https://... ONE_API_TOKEN=... PRODUCT=longbridge-pro VERSION=1.4.2 bun run scripts/release-sync-title.ts
  *
- * Without ANTHROPIC_API_KEY it does nothing; the report then lists the placeholder titles as work to do. A person
+ * ONE_API_URL is the origin of an OpenAI-compatible API.
+ * Without both it does nothing; the report then lists the placeholder titles as work to do. A person
  * approves and merges every PR before it goes live.
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import Anthropic from '@anthropic-ai/sdk'
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
 import { majorOf } from '../config/products.config'
 import { LOCALES, type Locale } from '../config/site.config'
@@ -25,8 +24,9 @@ const version = process.env.VERSION ?? ''
 if (!/^\d+\.\d+\.\d+(-preview\.\d+)?$/.test(version)) throw new Error('VERSION is not a version')
 const major = majorOf(version)
 
-if (!process.env.ANTHROPIC_API_KEY) {
-  console.log('ANTHROPIC_API_KEY is not set: titles are left for a person to write')
+const { ONE_API_URL, ONE_API_TOKEN } = process.env
+if (!ONE_API_URL || !ONE_API_TOKEN) {
+  console.log('ONE_API_URL or ONE_API_TOKEN is not set: titles are left for a person to write')
   process.exit(0)
 }
 
@@ -84,7 +84,12 @@ const MajorCopy = Copy.extend({
 })
 
 const notes = LOCALES.map((l) => `<notes locale="${l}">\n${releasePages[l].body.trim()}\n</notes>`).join('\n\n')
-const client = new Anthropic()
+
+const Completion = z.object({
+  choices: z
+    .array(z.object({ finish_reason: z.string().nullish(), message: z.object({ content: z.string().nullish() }) }))
+    .min(1),
+})
 
 /** The schema only checks the shape. Empty text would no longer be the placeholder, and pass for finished copy */
 const isComplete = ({ title, summary, highlights }: { title: string; summary: string; highlights?: string[] }) =>
@@ -93,24 +98,35 @@ const isComplete = ({ title, summary, highlights }: { title: string; summary: st
 
 /** Asks for copy in all three locales. Any failure leaves the placeholder, so the PR still opens and says so */
 async function ask<T extends typeof Copy>(copy: T, system: string, subject: string) {
+  const Answer = z.object({ 'zh-CN': copy, 'zh-HK': copy, en: copy })
+  const { $schema: _, ...schema } = z.toJSONSchema(Answer)
   try {
-    const response = await client.messages.parse({
-      model: 'claude-opus-5-5',
-      max_tokens: 16000,
-      output_config: {
-        effort: 'medium',
-        format: zodOutputFormat(z.object({ 'zh-CN': copy, 'zh-HK': copy, en: copy })),
-      },
-      system: `${system}\n\n${closing}`,
-      messages: [{ role: 'user', content: `${subject}.\n\n${notes}` }],
+    const response = await fetch(new URL('/v1/chat/completions', ONE_API_URL), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ONE_API_TOKEN}` },
+      body: JSON.stringify({
+        model: 'gpt-6-luna',
+        messages: [
+          { role: 'system', content: `${system}\n\n${closing}` },
+          { role: 'user', content: `${subject}.\n\n${notes}` },
+        ],
+        response_format: { type: 'json_schema', json_schema: { name: 'copy', strict: true, schema } },
+      }),
+      signal: AbortSignal.timeout(180_000),
     })
-    if (response.stop_reason === 'end_turn' && response.parsed_output) {
-      const answer = response.parsed_output as Record<Locale, z.infer<T>>
+    if (!response.ok) {
+      console.log(`${subject}: HTTP ${response.status}, left for a person`)
+      return null
+    }
+    const [choice] = Completion.parse(await response.json()).choices
+    if (choice.finish_reason === 'stop' && choice.message.content) {
+      const answer = Answer.parse(JSON.parse(choice.message.content)) as Record<Locale, z.infer<T>>
       if (LOCALES.every((locale) => isComplete(answer[locale]))) return answer
     }
-    console.log(`${subject}: no usable answer (${response.stop_reason}), left for a person`)
+    console.log(`${subject}: no usable answer (${choice.finish_reason}), left for a person`)
   } catch (error) {
-    console.log(`${subject}: ${error instanceof Error ? error.message : error}, left for a person`)
+    // The workflow's log is public: no response text or error message in it, only the kind of error
+    console.log(`${subject}: ${error instanceof Error ? error.name : 'unknown error'}, left for a person`)
   }
   return null
 }

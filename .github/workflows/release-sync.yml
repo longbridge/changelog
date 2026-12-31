@@ -17,8 +17,8 @@
 # A version somebody has an open `release/<product>-<version>` PR for is left to them.
 #
 # The notes are curated and trilingual, so the pages need no rewriting. Titles, summaries and a new major version's
-# summary are written by Claude from the notes when the secret ANTHROPIC_API_KEY is set. The PR's description says
-# whether it is ready to merge or what needs doing.
+# summary are written by a language model from the notes when the secrets ONE_API_URL and ONE_API_TOKEN are set
+# (an OpenAI-compatible API). The PR's description says whether it is ready to merge or what needs doing.
 #
 # Everything on GitHub is done with GITHUB_TOKEN, so PRs come from github-actions[bot] and there is no token to renew.
 # GitHub holds the pull_request workflows of such a PR until somebody approves them, so the publish step starts check.yml and preview.yml on the
@@ -148,7 +148,8 @@ jobs:
       - name: Write titles
         if: matrix.action.kind != 'ended'
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ONE_API_URL: ${{ secrets.ONE_API_URL }}
+          ONE_API_TOKEN: ${{ secrets.ONE_API_TOKEN }}
         run: bun run scripts/release-sync-title.ts
 
       # No astro check or check:assets here: they are required on the PR and hold back its merge, and a placeholder

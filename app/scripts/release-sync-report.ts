@@ -138,7 +138,7 @@ const body = [
   ...section('New major-version summaries', bullets(majors)),
   ...section('Fetched sources', bullets(sources)),
   '',
-  'New titles and summaries are written by Claude from the notes alone; check them against the notes before merging. Screenshots and videos are not included; add them in this PR or a later one.',
+  'New titles and summaries are written by a language model from the notes alone; check them against the notes before merging. Screenshots and videos are not included; add them in this PR or a later one.',
   '',
   'Text outside this section is kept when the workflow updates the description.',
 ].join('\n')
