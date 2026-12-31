@@ -3,10 +3,15 @@ product: longbridge-pro
 version: 1.5.0
 tag: v1.5.0
 locale: en
-title: Longbridge Pro 1.5.0
-summary: Fixed chart orders using the quantity from another chart.
+title: "Grid Trading on the chart and a P&L Calendar"
+summary: "Create and modify grids right on the chart, view historical P&L by month or year, and have LongbridgeAI write chart indicators from your idea."
 highlights: []
-topics: []
+topics:
+  - Grid Trading
+  - P&L Calendar
+  - My Rates
+  - Market Overview
+  - Chart
 releasedAt: 2026-12-30T00:00:00.000Z
 platforms:
   - macOS
@@ -20,11 +25,30 @@ source:
   url: https://assets.lbkrs.com/github/release/longbridge-desktop/stable/release-notes.json
 ---
 
-## Improvements
-- Fixed chart orders using the quantity from another chart.
-- Fixed a crash when placing orders with double confirmation turned off.
-- Improved panel wall previews and scrolling to make browsing layouts smoother.
-- Set both sides of Grid Trading to use market orders by default, reducing manual order setup.
+## New features
 
-## Other
-- Renamed the app to Longbridge Pro.
+**Trading & Assets**
+
+- **Grid Trading**: Create, modify and view grid parameters right on the chart. Visualize your grid trades and capture opportunities in range-bound markets.
+- **P&L Calendar**: Assets now includes a P&L Calendar, where you can view your historical P&L details by month or year.
+- **My Rates**: Added My Rates, where you can check your current account's rates directly.
+
+**Market Watching & Research**
+
+- **Market Overview**: "Distribution" is now "Market Overview", with a new market sentiment gauge and LongbridgeAI market analysis. Compare sentiment, valuation and advancing/declining stock counts across markets.
+- **Chart**: Added 10 drawing tools, including Fibonacci and Gann shapes. Drawings can extend to the right of the latest candlestick, making it easier to mark price targets.
+- **Custom Layout**: The new layout page has been redesigned, so you can click to preview widgets and add them in one click. In the widget toolbox, you can now click to add widgets as well as drag them.
+
+**LongbridgeAI**
+
+- **Chart Indicators**: Describe your idea, and LongbridgeAI writes the indicator and adds it to the chart. It can also modify existing indicators and switch candlestick periods.
+- **Guided Help**: Ask how to use a feature, and LongbridgeAI opens the relevant screen and highlights where to click, with step-by-step guidance for conditional orders and trailing stop orders.
+
+## Improvements
+
+- Trading prompts now appear in the window where you placed the order, and trading windows no longer stay on top, so they won't cover quotes when you work with multiple windows.
+- US option quotes (delayed by 15 minutes) are now available even without real-time quotes.
+- Table column settings are saved separately for each panel, and preset layout updates are applied automatically without a pop-up.
+- Scrolling and refreshing are smoother in the option chain, watchlist, quote lists, heatmap and other pages.
+- Fixed an issue where Asset Overview still showed the previous account's data after switching accounts; fixed an issue where clicking a grid order after sorting linked to the wrong security.
+- Fixed incorrect amount unit conversion in the English version of the Screener, an issue where arrow keys opened a different security from the highlighted one when the watchlist was sorted by quote data, and a crash on launch caused by abnormal data in certain layouts.
